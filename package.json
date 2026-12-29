@@ -12,6 +12,7 @@
     "level": "node cli/level.ts"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "jsonc-parser": "^3.3.1",
     "konva": "^10.14.0",
     "three": "^0.188.0"

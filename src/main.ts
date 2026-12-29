@@ -1,7 +1,8 @@
 import './style.css';
 import { attach, attachToScene } from './attach';
 import { cutPicture } from './cutout';
-import { api, canOpenFolder, firstBackend, lastFolder, openFolder, type Backend } from './backend';
+import { api, canOpenFolder, clearDemo, fillEmpty, firstBackend, lastFolder, openFolder, type Backend } from './backend';
+import { DEMO } from './demo';
 import { check, MOST_TRIANGLES, type Problem } from './checks';
 import { parts } from './dom';
 import { addThing, fileName, ID, idFrom, moveHandle, newScene } from './edit';
@@ -12,6 +13,7 @@ import { movePanel, orderPanel, type Desk } from './panel';
 import { runOps, toBox, type Bench, type Done } from './ops';
 import { filesPanel, scenePanels, shapePanel } from './props';
 import { allowedPlace, duplicate, is3d, moveThing, orderOf, parseScene, remove, thingsOf, type NewFiles, type Point, type Scene, type Thing } from './scene';
+import { bring, dropScene, fromDrop, fromInput, hasIndex, inspect, pickUp, type Given } from './transfer';
 import { type Device, type PictureOptions, type View } from './view';
 import { View2d } from './view2d';
 import { View3d } from './view3d';
@@ -142,6 +144,7 @@ async function start(next: string, doc: Doc, disk: Map<string, string> | null): 
   view.select(selected);
   showState();
   showPlace();
+  showNote();
   say(`Đã mở ${id}: ${things.length} vật`);
 }
 
@@ -333,7 +336,7 @@ function showPanel(): void {
     put: (path, blob, next, object) => void put(path, blob, next, object),
     makeIcon: (thing) => void makeIcon(thing),
     cutOut: (thing) => void cutThing(thing),
-    hear, startHere, makeThumbnail: () => void makeThumbnail(), complain: (message) => say(message, 'error'),
+    hear, startHere, makeThumbnail: () => void makeThumbnail(), dropScene: backend.workspace && saved ? () => void takeOff() : undefined, complain: (message) => say(message, 'error'),
   };
   const focus = (document.activeElement as HTMLElement | null)?.dataset.f;
   if (t) {
@@ -444,7 +447,7 @@ async function store(): Promise<boolean> {
         }
       }
     }
-    say(backend.kind === 'demo' ? `Đã lưu ${name} trong trang này. Đây là màn mẫu, đóng trang là mất.` : `Đã lưu ${name}`);
+    say(backend.kind !== 'browser' ? `Đã lưu ${name}` : `Đã lưu ${name} trong trình duyệt. Bấm Xuất ZIP để lấy file về máy.`);
     showState();
     return true;
   } catch (e) {
@@ -774,53 +777,166 @@ const agent = {
 export type Agent = typeof agent;
 Object.assign(window, { levelEditor: agent });
 
-/** Shows the scenes of the server, the folder or the demo. */
+/** Shows the scenes of a backend, beginning with the wanted one. */
 async function use(next: Backend, first?: string): Promise<void> {
   const all = await next.overview();
   backend = next;
   ({ languages } = all);
   ids = all.scenes.map((s) => s.id);
   $('test').hidden = $('game').hidden = !all.game;
-  $('folder').hidden = next.kind === 'server';
-  document.body.classList.toggle('demo', next.kind === 'demo');
+  $('upload').hidden = next.kind === 'server';
+  $('download').hidden = next.workspace === undefined;
   picker.replaceChildren(...all.scenes.map((s) => {
     const option = new Option(s.available ? s.id : `${s.id} (chưa làm)`, s.id);
     option.disabled = !s.available;
     return option;
   }));
-  const open1 = all.scenes.find((s) => s.available && (first === undefined || s.id === first)) ?? all.scenes.find((s) => s.available);
+  const wanted = all.scenes.find((s) => s.available && s.id === first) ?? all.scenes.find((s) => s.available);
   if (new URLSearchParams(location.search).has('agent')) say('Chờ lệnh');
-  else if (open1) {
-    picker.value = open1.id;
-    await open(open1.id);
+  else if (wanted) {
+    picker.value = wanted.id;
+    await open(wanted.id);
   } else say('Chưa có màn nào trong scenes.json', 'error');
 }
 
-const folder = $<HTMLButtonElement>('folder');
-let last: FileSystemDirectoryHandle | null = null;
+/** Says where the work is kept. */
+function showNote(): void {
+  $('note').textContent = backend.kind === 'folder' ? 'Đang sửa thẳng thư mục trên máy.'
+    : backend.kind === 'server' ? '' : id === DEMO ? 'Màn mẫu để thử. Bấm “Tải màn lên” để sửa màn của bạn.'
+      : backend.keeps ? '' : 'Trình duyệt này không giữ được bài khi đóng trang. Nhớ Xuất ZIP.';
+}
+
+// --- Scenes in and out of the browser ---
+
+/** The scenes in the browser. They stay there while a folder of the computer is open. */
+let home: Backend | null = null;
+
+async function takeIn(read: () => Promise<Given[]>): Promise<void> {
+  const problem = $('uploadProblem');
+  problem.textContent = '';
+  if (!home?.workspace || !mayLeave()) return;
+  const { workspace } = home;
+  say('Đang đọc màn…');
+  try {
+    const up = await inspect(await read());
+    await clearDemo(workspace);
+    const there = (await workspace.scenes.text('scenes.json')) ? (await home.overview()).scenes.map((s) => s.id) : [];
+    const lost = up.whole ? there : there.filter((s) => up.scenes.some((n) => n.id === s));
+    if (lost.length > 0 && !confirm(`Bản đang có trên trang sẽ được thay: ${lost.join(', ')}. Tiếp tục?`)) {
+      await fillEmpty(workspace);
+      return say('Chưa tải gì lên.');
+    }
+    await bring(workspace, up);
+    void navigator.storage?.persist?.(); // asks the browser not to clear it away when space is short
+    $<HTMLDialogElement>('uploadWindow').close();
+    await use(home, up.whole ? undefined : up.scenes[0].id);
+    showNote();
+    say(`Đã tải lên ${up.scenes.length} màn: ${up.scenes.map((s) => s.id).join(', ')}`);
+  } catch (e) {
+    problem.textContent = (e as Error).message;
+    say((e as Error).message, 'error');
+    await fillEmpty(workspace);
+  }
+}
+
+$('upload').onclick = () => {
+  $('uploadProblem').textContent = '';
+  $<HTMLDialogElement>('uploadWindow').showModal();
+};
+for (const [choose, input] of [['chooseFolder', 'folderInput'], ['chooseZip', 'zipInput']]) {
+  const box = $<HTMLInputElement>(input);
+  $(choose).onclick = () => box.click();
+  box.onchange = async () => {
+    const { files: chosen } = box;
+    if (chosen && chosen.length > 0) await takeIn(() => fromInput(chosen));
+    box.value = '';
+  };
+}
+/** Only files from outside count, not text or pictures that are dragged inside the page. */
+const brings = (e: DragEvent): boolean => home !== null && (e.dataTransfer?.types.includes('Files') ?? false);
+addEventListener('dragover', (e) => {
+  if (!brings(e)) return;
+  e.preventDefault();
+  document.body.classList.add('dragging');
+});
+addEventListener('dragleave', (e) => e.relatedTarget === null && document.body.classList.remove('dragging'));
+addEventListener('drop', (e) => {
+  document.body.classList.remove('dragging');
+  if (!brings(e)) return;
+  e.preventDefault();
+  const given = fromDrop(e.dataTransfer!); // at once: the list is gone after the event
+  void takeIn(() => given);
+});
+
+$('download').onclick = async () => {
+  if (!backend.workspace || !(await store())) return; // the ZIP is made of what is saved
+  $('downloadOne').textContent = `Màn này (${id})`;
+  $('downloadAll').textContent = `Cả thư mục scenes (${ids.length} màn)`;
+  $('downloadAll').hidden = !(await hasIndex(backend.workspace));
+  $<HTMLDialogElement>('downloadWindow').showModal();
+};
+async function giveBack(one: boolean): Promise<void> {
+  try {
+    say('Đang nén…');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await pickUp(backend.workspace!, one ? id : null));
+    link.download = one ? `${id}.zip` : 'scenes.zip';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    $<HTMLDialogElement>('downloadWindow').close();
+    say(`Đã xuất ${link.download}`);
+  } catch (e) {
+    say((e as Error).message, 'error');
+  }
+}
+$('downloadOne').onclick = () => void giveBack(true);
+$('downloadAll').onclick = () => void giveBack(false);
+
+/** Takes the open scene off the page. */
+async function takeOff(): Promise<void> {
+  if (!backend.workspace || !confirm(`Xoá màn ${id} khỏi trang này? Nếu cần giữ, hãy Xuất ZIP trước.`)) return;
+  await dropScene(backend.workspace, id);
+  await fillEmpty(backend.workspace);
+  await use(backend);
+  showNote();
+}
+
+$('music').onclick = () => {
+  select(null);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const part = [...document.querySelectorAll<HTMLDetailsElement>('#settings details')].find((d) => d.querySelector('summary')!.textContent!.startsWith('🎵'));
+    if (!part) return;
+    part.open = true;
+    part.scrollIntoView({ block: 'start' });
+  }));
+};
+
+// --- A folder of the computer, changed directly ---
+
 async function chooseFolder(handle: FileSystemDirectoryHandle | null): Promise<void> {
   if (!mayLeave()) return;
   try {
-    const opened = await openFolder(handle);
-    await use(opened);
-    last = null;
-    folder.textContent = '📂 Đổi thư mục';
-    $('otherFolder').hidden = true;
+    await use(await openFolder(handle));
+    showNote();
+    $<HTMLDialogElement>('uploadWindow').close();
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') say((e as Error).message, 'error'); // it is one when the user closes the window
+    if ((e as Error).name !== 'AbortError') $('uploadProblem').textContent = (e as Error).message; // it is one when the user closes the window
   }
 }
-folder.onclick = () => void chooseFolder(last);
-$('otherFolder').onclick = () => void chooseFolder(null);
+$('folder').onclick = () => void chooseFolder(null);
 
 try {
-  await use(await firstBackend());
-  if (backend!.kind !== 'server') {
-    folder.disabled = !canOpenFolder();
-    if (!canOpenFolder()) folder.title = 'Trình duyệt này không mở được thư mục. Hãy dùng Chrome hoặc Edge trên máy tính.';
-    last = canOpenFolder() ? await lastFolder() : null;
-    if (last) folder.textContent = `📂 Mở lại ${last.name}`;
-    $('otherFolder').hidden = last === null;
+  const first = await firstBackend();
+  if (first.workspace) home = first;
+  await use(first);
+  showNote();
+  $('direct').hidden = !canOpenFolder();
+  const last = first.workspace && canOpenFolder() ? await lastFolder() : null;
+  if (last) {
+    const again = $<HTMLButtonElement>('lastFolder');
+    again.textContent = `Mở lại ${last.name}`;
+    again.hidden = false;
+    again.onclick = () => void chooseFolder(last);
   }
 } catch (e) {
   say((e as Error).message, 'error');

@@ -1,14 +1,19 @@
-import { handleDisk, type Disk } from './disk';
-import { demoPlace } from './demo';
+import { DEMO, demoFiles } from './demo';
+import { below, handleDisk, memoryDisk, type Disk } from './disk';
 import { toBase64 } from './files';
 import { overview, readScene, saveScene, type Overview, type Place, type Save } from './store';
+import { dropScene, workspaceIn, type Workspace } from './transfer';
 import { fileUrl } from './view';
 
 export interface OpenScene { text: string; texts: Record<string, string>; /** The address of every file, by its path. */ files: Map<string, string> }
 
-/** Where the page reads and writes: the server of this computer, a folder that the user opened, or the demo in the memory. */
+/** Where the page reads and writes: the server of this computer, the scenes kept in the browser, or a folder that the user opened. */
 export interface Backend {
-  kind: 'server' | 'folder' | 'demo';
+  kind: 'server' | 'browser' | 'folder';
+  /** The scenes in the browser, which can be uploaded and downloaded. */
+  workspace?: Workspace;
+  /** False when the browser forgets everything with the page. */
+  keeps?: boolean;
   overview(): Promise<Overview & { game: boolean }>;
   read(id: string): Promise<OpenScene>;
   save(id: string, save: Save<Blob>): Promise<void>;
@@ -37,7 +42,7 @@ const server: Backend = {
   },
 };
 
-const onPlace = (kind: 'folder' | 'demo', place: Place): Backend => ({
+const onPlace = (kind: 'folder' | 'browser', place: Place): Backend => ({
   kind,
   overview: async () => ({ ...(await overview(place)), game: false }),
   read: async (id) => {
@@ -51,11 +56,38 @@ const onPlace = (kind: 'folder' | 'demo', place: Place): Backend => ({
   },
 });
 
-/** The server of this computer when the page comes from it, otherwise the demo. */
+/** The private folder that the browser keeps for this page, or null in a browser without one. */
+async function keptFolder(): Promise<Disk | null> {
+  if (typeof FileSystemFileHandle === 'undefined' || !('createWritable' in FileSystemFileHandle.prototype)) return null;
+  try {
+    return below(handleDisk(await navigator.storage.getDirectory()), 'workspace');
+  } catch {
+    return null; // for example in a private window
+  }
+}
+
+/** Puts the demo scene on a page that has no scene, so there is something to try. */
+export async function fillEmpty(w: Workspace): Promise<void> {
+  const index = await w.scenes.text('scenes.json');
+  if (index !== null && (JSON.parse(index) as { scenes: unknown[] }).scenes.length > 0) return;
+  for (const [path, content] of Object.entries(await demoFiles())) await w.scenes.write(path, content);
+  await w.root.remove('origin.json');
+}
+
+/** Takes the demo scene away when real scenes come, unless it was changed. */
+export async function clearDemo(w: Workspace): Promise<void> {
+  const text = await w.scenes.text(`${DEMO}/scene.json`);
+  if (text !== null && text === (await demoFiles())[`${DEMO}/scene.json`]) await dropScene(w, DEMO);
+}
+
+/** The server of this computer when the page comes from it, otherwise the scenes in the browser. */
 export async function firstBackend(): Promise<Backend> {
   // Only the development server has an /api; a page on the web must not ask for one.
   if (import.meta.env.DEV && (await fetch('/api/scenes').then((r) => r.headers.get('content-type')?.includes('json') ?? false, () => false))) return server;
-  return onPlace('demo', await demoPlace());
+  const kept = await keptFolder();
+  const workspace = workspaceIn(kept ?? memoryDisk());
+  await fillEmpty(workspace);
+  return { ...onPlace('browser', workspace), workspace, keeps: kept !== null };
 }
 
 // --- A folder of the user ---
@@ -68,15 +100,6 @@ export const canOpenFolder = (): boolean => picker() !== undefined;
 /** Below the opened folder the assets are looked for here. */
 const ASSETS = ['assets', 'src/MyGame/assets', 'src/assets', 'android/assets', 'core/assets'];
 const TRASH = '.level-editor-trash';
-
-/** A part of a folder as a folder of its own. */
-function below(disk: Disk, folder: string): Disk {
-  const at = (path: string): string => (path === '' ? folder : `${folder}/${path}`);
-  return {
-    text: (p) => disk.text(at(p)), bytes: (p) => disk.bytes(at(p)), write: (p, c) => disk.write(at(p), c),
-    remove: (p) => disk.remove(at(p)), list: (p) => disk.list(at(p)), url: (p) => disk.url!(at(p)),
-  };
-}
 
 export async function placeInFolder(root: Disk): Promise<Place> {
   for (const assets of ASSETS) {

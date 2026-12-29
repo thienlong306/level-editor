@@ -34,6 +34,17 @@ export function resize(text: string, t: Thing, width: number, height: number): s
   return moveThing(text, now, allowedPlace(parseScene(text), now, now.entry));
 }
 
+/** Gives a thing the shape of a new picture: as large as fits where it was, with its lower edge in the same place, so it still stands. */
+export function fitPicture(text: string, t: Thing, width: number, height: number): string {
+  const old = sizeOf(t);
+  const k = Math.min(old.width / width, old.height / height);
+  if (Math.abs((width / height) / (old.width / old.height) - 1) < 0.01) return text;
+  text = resize(text, t, width * k, height * k);
+  const now = again(text, t.key);
+  const lower = t.entry.y - old.height / 2;
+  return moveThing(text, now, allowedPlace(parseScene(text), now, { x: t.entry.x, y: lower + sizeOf(now).height / 2 }));
+}
+
 /** A touch area of another kind over the same place. */
 export function hitOfKind(t: Thing, kind: Hit['type']): Hit {
   const { x, y } = t.entry;

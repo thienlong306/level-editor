@@ -24,7 +24,16 @@ export async function copyFolder(from: Disk, source: string, to: Disk, target: s
   for (const file of await from.list(source)) await to.write(`${target}/${file}`, (await from.bytes(`${source}/${file}`))!);
 }
 
-/** A folder in the memory, for the demo and the tests. */
+/** A part of a folder as a folder of its own. */
+export function below(disk: Disk, folder: string): Disk {
+  const at = (path: string): string => (path === '' ? folder : `${folder}/${path}`);
+  return {
+    text: (p) => disk.text(at(p)), bytes: (p) => disk.bytes(at(p)), write: (p, c) => disk.write(at(p), c),
+    remove: (p) => disk.remove(at(p)), list: (p) => disk.list(at(p)), url: (p) => disk.url!(at(p)),
+  };
+}
+
+/** A folder in the memory, for browsers that keep nothing and for the tests. */
 export function memoryDisk(files: Record<string, string | Uint8Array<ArrayBuffer>> = {}): Disk & { files: Map<string, string | Uint8Array<ArrayBuffer>> } {
   const all = new Map(Object.entries(files));
   return {

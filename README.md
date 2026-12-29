@@ -6,9 +6,15 @@ Tool web để dựng màn chơi 2D và 3D cho game tìm đồ vật: kéo thả
 
 ## Dùng ngay trên web
 
-Mở trang GitHub Pages của repo này bằng **Chrome hoặc Edge trên máy tính**. Trang mở sẵn một màn mẫu để thử.
+Mở trang GitHub Pages của repo này trên máy tính. Không cần cài gì, trang mở sẵn một màn mẫu để thử.
 
-Bấm **📂 Mở thư mục game** và chọn thư mục dự án game (thư mục có `assets/scenes/scenes.json` bên trong). Tool đọc và ghi thẳng vào thư mục đó. **File ở lại trên máy bạn, không gửi đi đâu.** Lần sau bấm **📂 Mở lại** là xong. File bị xoá hoặc thay được cất vào `.level-editor-trash/` trong thư mục đó.
+1. **⬆ Tải màn lên**: chọn thư mục của một màn (có `scene.json` bên trong), cả thư mục `scenes` của game, hoặc file ZIP. Kéo thả vào trang cũng được.
+2. Sửa rồi **Lưu**. Bài được giữ trong trình duyệt, đóng trang mở lại vẫn còn.
+3. **⬇ Xuất ZIP**: lấy về một màn, hoặc cả thư mục `scenes` nếu lúc đầu bạn tải lên cả thư mục. Cấu trúc bên trong giữ nguyên; giải nén, xoá thư mục cũ của màn trong `assets/scenes` rồi chép thư mục mới vào (chỉ chép đè thì file của vật đã xoá còn sót lại).
+
+**File không gửi lên mạng**, tất cả nằm trong trình duyệt của bạn. Xoá dữ liệu trình duyệt thì mất bài, nên hãy xuất ZIP khi làm xong. Màn tạo mới trên trang có kèm file `THEM-VAO-scenes.json.txt` chỉ cách thêm màn vào danh sách của game.
+
+Nếu không muốn qua ZIP: trong cửa sổ **Tải màn lên**, mục *Sửa thẳng thư mục trên máy* (Chrome, Edge) cho tool ghi trực tiếp vào thư mục dự án.
 
 ## Chạy trên máy
 
@@ -29,7 +35,7 @@ Mở http://127.0.0.1:5178. Để tool biết game nằm ở đâu, tạo file `
 
 **Làm màn mới**
 1. **+ Màn mới**: chọn 2D hoặc 3D, đặt tên. Id không đổi được sau khi phát hành, vì game lưu tiến trình theo id.
-2. Ở bảng bên phải (khi chưa chọn vật nào): chọn ảnh nền (2D, nên là 2048 × 2048) hoặc ảnh sàn và tường (3D), nhạc nền, số gợi ý, góc nhìn lúc mở màn.
+2. Ở bảng bên phải (khi chưa chọn vật nào): chọn ảnh nền (2D, nên là 2048 × 2048) hoặc ảnh sàn và tường (3D), số gợi ý, góc nhìn lúc mở màn. Nhạc nằm ở nút **🎵 Nhạc và cài đặt màn** (chỉ nhận `.mp3`).
 3. **+ Thêm vật**: ít nhất hai vật cần tìm. Icon được làm tự động từ ảnh hoặc model.
 4. **Chụp ảnh thu nhỏ từ màn này**, rồi **Lưu**. Màn đứng cuối `scenes.json` và mở khoá khi chơi xong màn trước nó.
 5. **Chạy test**, rồi **Mở game** (hai nút này chỉ có khi chạy trên máy).
@@ -45,7 +51,7 @@ Mở http://127.0.0.1:5178. Để tool biết game nằm ở đâu, tạo file `
 
 **Khung** cho xem phần màn mà điện thoại hoặc desktop thấy khi mở màn. Danh sách **điều cần xem** ở cuối bảng bên phải báo sớm các lỗi thường gặp; bấm vào để chọn đúng vật. Game và test của nó vẫn là nơi quyết định.
 
-File bị thay hoặc bị xoá được cất vào thùng rác khi lưu (`.trash/` của tool khi chạy trên máy, `.level-editor-trash/` khi dùng trên web), không mất hẳn. Hoàn tác không lấy lại ảnh cũ của một file đã thay; muốn vậy thì bấm **Bỏ thay đổi** trước khi lưu.
+File bị thay hoặc bị xoá được cất vào thùng rác khi lưu (`.trash/` của tool khi chạy trên máy, `.level-editor-trash/` khi sửa thẳng thư mục trên máy), không mất hẳn. Hoàn tác không lấy lại ảnh cũ của một file đã thay; muốn vậy thì bấm **Bỏ thay đổi** trước khi lưu.
 
 Game lưu tiến trình theo số thứ tự của bản sao, nên với màn đã phát hành đừng xoá bản sao ở giữa.
 
@@ -56,7 +62,7 @@ Bấm **✦ Gemini**. Với màn hoàn toàn mới, tạo màn bằng **+ Màn m
 1. Viết bạn muốn gì.
 2. **Chép câu lệnh** và dán vào gemini.google.com, rồi **Chép ảnh màn** và dán vào cùng tin nhắn đó. Câu lệnh đã có luật chơi, cách trả lời và những gì đang có trong màn.
 3. Chép nguyên câu trả lời, dán vào ô, bấm **Áp dụng**. Nếu câu trả lời sai, màn giữ nguyên và có nút **Chép lỗi để gửi lại Gemini**. **Ctrl+Z** bỏ cả lượt.
-4. Vật mới hiện là ô màu cho tới khi có ảnh. Với từng vật: **Chép câu lệnh vẽ**, nhờ Gemini vẽ, chép ảnh rồi bấm **Dán ảnh** (hoặc tải về và **Chọn file**). Nền hồng (#FF00FF) được tách và cắt gọn tự động, icon cũng tự có.
+4. Vật mới hiện là ô màu cho tới khi có ảnh. Ở mục **Vẽ ảnh**: **Chép câu lệnh vẽ**, dán vào Gemini, chép ảnh Gemini vẽ rồi bấm **Dán ảnh** (hoặc tải về và **Chọn file**). Tối đa 9 vật được vẽ chung một ảnh: tool tách từng vật, bạn xem lại tên rồi bấm **Dùng các ảnh này**. Cần nét hơn thì vẽ riêng từng vật. Nền hồng (#FF00FF) được tách và cắt gọn tự động, icon cũng tự có.
 5. **Chép lời nhờ xem lại** và **Chép ảnh mới** để Gemini tự sửa tiếp. Vừa ý thì **Lưu**.
 
 Ảnh có nền trơn màu khác: chọn vật, vào **Tên và file**, bấm **Tách nền trơn**. Gemini không làm được model `.glb`, nên trong màn 3D nó chỉ sắp xếp model có sẵn.
@@ -70,7 +76,8 @@ Cần Chrome hoặc Edge trên máy (dòng lệnh chạy ngầm trang này để
 ## Thiết kế
 
 - **Dữ liệu** (`src/scene.ts`): nguồn duy nhất là văn bản của `scene.json`. Mỗi thay đổi chỉ thay đúng con số đó, nên `git diff` ngắn và field tool chưa biết vẫn còn nguyên.
-- **Đọc và lưu** (`src/store.ts`): một bộ luật cho mọi nơi. `src/disk.ts` là thư mục mở trong trình duyệt hoặc trong bộ nhớ (màn mẫu), `server/` là thư mục trên máy khi chạy `npm run dev`. Không ghi đè khi màn đã bị sửa ở nơi khác.
+- **Đọc và lưu** (`src/store.ts`): một bộ luật cho mọi nơi. `src/disk.ts` là thư mục riêng của trình duyệt, thư mục trên máy mở bằng trình duyệt, hoặc bộ nhớ, `server/` là thư mục trên máy khi chạy `npm run dev`. Không ghi đè khi màn đã bị sửa ở nơi khác.
+- **Tải lên và xuất ra** (`src/transfer.ts`): tìm màn trong những gì được đưa vào, và gói lại thành ZIP.
 - **Khung nhìn** (`src/view2d.ts` dùng Konva, `src/view3d.ts` dùng Three.js): chỉ hiển thị và báo thao tác.
 - **Dòng lệnh** (`cli/`, `src/ops.ts`, `src/ops-schema.ts`): dùng chung mọi phép sửa với trang web.
 - **`game-config/`**: giới hạn tốc độ, camera, sprite sheet, chép từ config của game. Game đổi thì chép lại ba file này.
@@ -83,7 +90,7 @@ Mỗi lần đẩy lên nhánh `main`, GitHub Actions chạy test rồi đăng t
 ## Chưa làm
 
 - Khói, nước, kim đồng hồ và `placeholder.shape`: sửa tay trong `scene.json`. Tool giữ nguyên các field này.
-- Xoá màn, đổi thứ tự màn và luật mở khoá: sửa tay trong `scenes.json`.
+- Đổi thứ tự màn và luật mở khoá: sửa tay trong `scenes.json`.
 - Đổi id của màn hoặc của vật.
 
 Kiểm tra code của tool: `npm run check` và `npm test`.

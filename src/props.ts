@@ -136,8 +136,8 @@ function sheetPart(d: Desk, t: Thing, slot: 'sheet' | 'found_sheet', label: stri
 async function take(d: Desk, work: () => Promise<void>): Promise<void> {
   try {
     await work();
-  } catch {
-    d.complain('Không đọc được file này.');
+  } catch (e) {
+    d.complain(/\.mp3/.test((e as Error).message) ? (e as Error).message : 'Không đọc được file này.');
   }
 }
 
@@ -174,6 +174,7 @@ export function scenePanels(d: Desk): HTMLElement[] {
   }
 
   const files: HTMLElement[] = [];
+  const sounds: HTMLElement[] = [];
   const picture = (key: 'image' | 'floor' | 'walls', label: string): void => {
     const now = s.background?.[key];
     files.push(file(label, now, now !== undefined && d.has(`images/${now}`), PICTURE, (f) => void take(d, async () => {
@@ -188,19 +189,20 @@ export function scenePanels(d: Desk): HTMLElement[] {
   const sound = (key: 'music' | 'ambience', label: string): void => {
     const now = s.audio?.[key];
     const path = `audio/background/${now ?? `${key}_loop.mp3`}`;
-    files.push(file(label, now, now !== undefined && d.has(path), SOUND, (f) => void take(d, async () => {
+    sounds.push(file(label, now, now !== undefined && d.has(path), SOUND, (f) => void take(d, async () => {
       const a = await attachToScene(d.text, key, f);
       d.put(a.path, a.blob, a.text, null);
     }), () => set(['audio', key], undefined)));
-    if (now && d.has(path)) files.push(button('▶ Nghe', () => d.hear(path)));
+    if (now && d.has(path)) sounds.push(button('▶ Nghe', () => d.hear(path)));
   };
-  sound('music', 'Nhạc nền (.mp3)');
-  sound('ambience', 'Tiếng môi trường (.mp3)');
+  sound('music', 'Nhạc nền (.mp3, lặp lại)');
+  sound('ambience', 'Tiếng môi trường (.mp3, lặp lại)');
   files.push(
     file('Ảnh thu nhỏ (800 × 900)', 'thumbnail.png', d.has(THUMBNAIL), PICTURE, (f) => void take(d, async () => d.put(THUMBNAIL, await toPng(f), d.text, null))),
     button('Chụp ảnh thu nhỏ từ màn này', () => d.makeThumbnail()),
   );
-  return [parts.fold('Tên màn', names), parts.fold('Luật và lúc mở màn', rules), parts.fold(solid ? 'Phòng và camera' : 'Kích thước màn', size), parts.fold('Ảnh và âm thanh', files)];
+  sounds.push(el('p', 'Tiếng khi tìm thấy một vật: chọn vật đó, rồi vào "Tên và file".', 'hint'));
+  return [parts.fold('🎵 Nhạc của màn', sounds), parts.fold('Tên màn', names), parts.fold('Luật và lúc mở màn', rules), parts.fold(solid ? 'Phòng và camera' : 'Kích thước màn', size), parts.fold('Ảnh của màn', files), ...(d.dropScene ? [button('Xoá màn này khỏi trang', d.dropScene)] : [])];
 }
 
 /** Brings everything back into a scene that has become smaller. */

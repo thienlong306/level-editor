@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Level Editor</title>
-  <meta name="description" content="Level editor for hidden object games: 2D and 3D scenes, in the browser. The guide for AI assistants is guide.md, the JSON schema of the commands is ops.schema.json.">
+  <meta name="description" content="Level editor for hidden object games: 2D and 3D scenes, in the browser. Upload a scene folder, edit it, download it as a ZIP. The guide for AI assistants is guide.md, the JSON schema of the commands is ops.schema.json.">
   <link rel="alternate" type="text/markdown" href="./guide.md" title="Guide for AI assistants">
   <link rel="icon" href="data:,">
 </head>
@@ -16,8 +16,8 @@
   </noscript>
   <header>
     <label>Màn <select id="scene"></select></label>
-    <button id="folder" hidden>📂 Mở thư mục game</button>
-    <button id="otherFolder" hidden>Thư mục khác</button>
+    <button id="upload" hidden>⬆ Tải màn lên</button>
+    <button id="download" hidden>⬇ Xuất ZIP</button>
     <button id="addScene">+ Màn mới</button>
     <button id="undo" disabled title="Ctrl+Z">Hoàn tác</button>
     <button id="redo" disabled title="Ctrl+Y">Làm lại</button>
@@ -37,6 +37,7 @@
     </nav>
     <div id="work">
       <div id="tools">
+        <button id="music">🎵 Nhạc và cài đặt màn</button>
         <button id="home">Góc nhìn đầu</button>
         <label class="only2d"><input type="checkbox" data-option="hits" checked> Vùng chạm, đường đi</label>
         <label class="only3d"><input type="checkbox" data-option="paths"> Mọi đường đi</label>
@@ -113,7 +114,29 @@
     <div id="results"></div>
     <div class="row"><button type="button" data-close>Đóng</button></div>
   </dialog>
-  <footer><span id="status" role="status"></span><span class="demo-note">Màn mẫu: thử thoải mái. Bấm “Mở thư mục game” để sửa màn thật; file ở lại trên máy bạn.</span></footer>
+  <dialog id="uploadWindow">
+    <h1>Tải màn lên</h1>
+    <div id="dropZone">
+      <p><b>Kéo thư mục hoặc file ZIP vào đây</b></p>
+      <div class="row"><button id="chooseFolder" class="main">Chọn thư mục</button><button id="chooseZip">Chọn file ZIP</button></div>
+    </div>
+    <input id="folderInput" type="file" webkitdirectory hidden>
+    <input id="zipInput" type="file" accept=".zip,application/zip" hidden>
+    <p class="hint">Chọn thư mục của một màn (có scene.json bên trong), hoặc cả thư mục <b>scenes</b> của game. File được giữ trong trình duyệt này, không gửi lên mạng.</p>
+    <p id="uploadProblem" class="warn" role="alert"></p>
+    <details id="direct"><summary>Sửa thẳng thư mục trên máy (Chrome, Edge)</summary>
+      <p class="hint">Không cần xuất ZIP: bấm Lưu là ghi vào thư mục game. Chọn thư mục dự án có chứa "assets".</p>
+      <div class="row"><button id="folder">Mở thư mục game</button><button id="lastFolder" hidden></button></div>
+    </details>
+    <div class="row"><button type="button" data-close>Đóng</button></div>
+  </dialog>
+  <dialog id="downloadWindow">
+    <h1>Xuất ZIP</h1>
+    <p class="hint">Bên trong giữ nguyên cấu trúc thư mục của game. Giải nén, <b>xoá thư mục cũ</b> của màn trong assets/scenes rồi chép thư mục mới vào. Chỉ chép đè thì file của vật đã xoá sẽ còn sót lại.</p>
+    <div class="row"><button id="downloadOne" class="main"></button><button id="downloadAll"></button></div>
+    <div class="row"><button type="button" data-close>Đóng</button></div>
+  </dialog>
+  <footer><span id="status" role="status"></span><span class="note" id="note"></span></footer>
   <script type="module" src="./src/main.ts"></script>
 </body>
 </html>

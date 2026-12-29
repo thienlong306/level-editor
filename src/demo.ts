@@ -1,5 +1,3 @@
-import { memoryDisk } from './disk';
-import type { Place } from './store';
 import { toBlob } from './view';
 
 const [WIDTH, HEIGHT] = [1200, 1200];
@@ -42,7 +40,10 @@ const THINGS: { id: string; en: string; vi: string; x: number; y: number; size: 
   } },
 ];
 
-export async function demoPlace(): Promise<Place> {
+export const DEMO = 'demo_room';
+
+/** The files of the demo, by their path in the folder "scenes". */
+export async function demoFiles(): Promise<Record<string, string | Uint8Array<ArrayBuffer>>> {
   const background = await picture(WIDTH, HEIGHT, (c) => {
     fill(c, '#efe2c6', (p) => p.rect(0, 0, WIDTH, 860));
     fill(c, '#a97c55', (p) => p.rect(0, 860, WIDTH, 340));
@@ -87,5 +88,5 @@ export async function demoPlace(): Promise<Place> {
       o.draw(c);
     });
   }
-  return { scenes: memoryDisk(files), trash: memoryDisk(), languages: async () => null };
+  return files;
 }

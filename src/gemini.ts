@@ -125,6 +125,18 @@ export const objectPicture = (what: string): string =>
 
 Paint one single object: ${what}. The object alone, whole, in the middle of a square picture, with a margin of about 10 percent on every side. The background is one flat pure magenta (${KEY_COLOR}) up to every edge, without shadow, floor or gradient. No magenta or pink in the object itself. No frame.`;
 
+/** The words for painting several objects in one picture; the tool cuts them apart by the grid. */
+export function sheetPicture(what: string[], columns: number, rows: number): string {
+  return `${STYLE}
+
+Paint ONE picture with ${what.length} separate objects in a grid of ${columns} columns and ${rows} rows, all cells of the same size. Each object alone and whole in the middle of its cell, filling about 70 percent of it, with wide empty space to its neighbors. Nothing touches or overlaps, nothing reaches into another cell.
+
+Row by row, from left to right:
+${what.map((w, i) => `${i + 1}. (row ${Math.floor(i / columns) + 1}, column ${(i % columns) + 1}) ${w}`).join('\n')}
+${what.length < columns * rows ? 'The cells that are left stay empty.\n' : ''}
+The background is one flat pure magenta (${KEY_COLOR}) everywhere, up to every edge, without shadow, floor, gradient or lines between the cells. No magenta or pink in the objects. No numbers, no words, no frame.`;
+}
+
 export const backgroundPicture = (what: string): string =>
   `${STYLE}
 

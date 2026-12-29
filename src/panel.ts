@@ -25,6 +25,8 @@ export interface Desk {
   /** Uses the view that is shown now for the opening of the scene. */
   startHere(): void;
   makeThumbnail(): void;
+  /** Takes the open scene off the page; only where scenes are kept in the browser. */
+  dropScene?(): void;
   /** Makes the icon of an object from its picture or its model. */
   makeIcon(t: Thing): void;
   /** Takes the plain background out of the picture of an object. */

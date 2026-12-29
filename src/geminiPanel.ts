@@ -1,5 +1,6 @@
+import { cutSheet, gridFor } from './cutout';
 import { parts } from './dom';
-import { backgroundPicture, errorReply, makePrompt, objectPicture, readAnswer, reviewPrompt } from './gemini';
+import { backgroundPicture, errorReply, makePrompt, objectPicture, readAnswer, reviewPrompt, sheetPicture } from './gemini';
 import type { Done } from './ops';
 
 /** Something that has no picture yet: an object, or the background (id null). */
@@ -19,6 +20,8 @@ export interface GeminiDesk {
 }
 
 const { el, button } = parts;
+/** So many objects at most in one picture; with more each one gets too few pixels. */
+const IN_ONE = 9;
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 let desk: GeminiDesk | null = null;
 /** What the list of pictures shows now; it is built anew only when that changes. */
@@ -104,40 +107,101 @@ export function refreshGemini(): void {
   if (now === shown) return;
   shown = now;
   const words = pictureWords();
+  const what = (m: MissingPicture): string => words[m.id!] ?? m.english;
+  const objects = missing.filter((m) => m.id !== null);
+  const parted: MissingPicture[][] = [];
+  for (let i = 0; i < objects.length; i += IN_ONE) parted.push(objects.slice(i, i + IN_ONE));
+  const single = missing.map((m) => job(m.name, m.id === null ? backgroundPicture(m.english) : objectPicture(what(m)), (p) => give([[m, p]])));
+  const background = missing.length - objects.length;
   $('pictureJobs').replaceChildren(...(missing.length === 0 ? [] : [
     el('h3', `4. Vẽ ảnh (còn ${missing.length})`),
     el('p', 'Chép câu lệnh, nhờ Gemini vẽ, rồi chép hoặc tải ảnh về và đưa vào đây. Nền hồng được tách tự động.', 'hint'),
-  ]), ...missing.map((m) => job(m, m.id === null ? backgroundPicture(m.english) : objectPicture(words[m.id] ?? m.english))));
+    ...single.slice(0, background), // the background comes first in the list, and it is painted alone
+    ...(objects.length > 1 ? parted.map((group) => sheetJob(group, what)) : []),
+    ...(objects.length > 1 ? [parts.fold('Vẽ riêng từng vật (nét hơn)', single.slice(background))] : single.slice(background)),
+  ]));
 }
 
-function job(m: MissingPicture, prompt: string): HTMLElement {
+/** Gives pictures to their objects. */
+async function give(all: [MissingPicture, Blob][]): Promise<void> {
+  for (const [m, picture] of all) await desk!.give(m.id, picture);
+  desk!.say(all.length === 1 ? `Đã nhận ảnh cho ${all[0][0].name}.` : `Đã nhận ảnh cho ${all.length} vật. Chưa lưu.`);
+  refreshGemini();
+}
+
+/** A row with the words for a picture and the two ways to bring the picture back. */
+function job(name: string, prompt: string, take: (picture: Blob) => Promise<void>): HTMLElement {
   const box = el('div', '', 'job');
   const input = el('input') as HTMLInputElement;
   input.type = 'file';
   input.accept = 'image/png,image/jpeg,image/webp';
   input.hidden = true;
-  const give = async (picture: Blob): Promise<void> => {
+  const use = async (picture: Blob): Promise<void> => {
     try {
-      await desk!.give(m.id, picture);
-      desk!.say(`Đã nhận ảnh cho ${m.name}.`);
-      refreshGemini();
+      await take(picture);
     } catch {
       desk!.say('Không đọc được ảnh này.', 'error');
     }
   };
-  input.onchange = () => input.files?.[0] && void give(input.files[0]);
+  input.onchange = () => {
+    if (input.files?.[0]) void use(input.files[0]);
+    input.value = ''; // so the same file can be chosen again
+  };
   const paste = async (): Promise<void> => {
+    let picture: Blob | undefined;
     try {
       for (const item of await navigator.clipboard.read()) {
         const type = item.types.find((t) => t.startsWith('image/'));
-        if (type) return await give(await item.getType(type));
+        if (type) picture ??= await item.getType(type);
       }
-      desk!.say('Chưa có ảnh nào được chép.', 'error');
     } catch {
-      desk!.say('Trình duyệt không cho đọc ảnh đã chép. Hãy dùng Chọn file.', 'error');
+      return desk!.say('Trình duyệt không cho đọc ảnh đã chép. Hãy dùng Chọn file.', 'error');
     }
+    if (picture) await use(picture);
+    else desk!.say('Chưa có ảnh nào được chép.', 'error');
   };
-  box.append(el('b', m.name), input, row(button('Chép câu lệnh vẽ', () => void copyText(prompt, `câu lệnh vẽ ${m.name}`)), button('Dán ảnh', () => void paste()), button('Chọn file', () => input.click())));
+  box.append(el('b', name), input, row(button('Chép câu lệnh vẽ', () => void copyText(prompt, `câu lệnh vẽ ${name}`)), button('Dán ảnh', () => void paste()), button('Chọn file', () => input.click())));
+  return box;
+}
+
+/** Several objects in one picture. What was cut out is shown first, because a painter can mix up the order. */
+function sheetJob(group: MissingPicture[], what: (m: MissingPicture) => string): HTMLElement {
+  const { columns, rows } = gridFor(group.length);
+  const result = el('div');
+  const box = job(`${group.length} vật trong một ảnh`, sheetPicture(group.map(what), columns, rows), async (picture) => {
+    const found = await cutSheet(picture, group.length);
+    if (!found) return desk!.say('Ảnh này không có nền trơn một màu nên không tách được. Hãy nhờ Gemini vẽ lại với nền hồng phẳng.', 'error');
+    const cut = found.flatMap((blob, i) => (blob ? [{ blob, index: i }] : []));
+    if (cut.length === 0) return desk!.say('Không thấy vật nào trong ảnh.', 'error');
+    const choices = cut.map(({ index }) => {
+      const s = el('select') as HTMLSelectElement;
+      s.append(new Option('Bỏ qua', ''), ...group.map((m, i) => new Option(m.name, String(i), false, i === index)));
+      return s;
+    });
+    // A name that is chosen for one picture leaves the other picture that had it.
+    choices.forEach((s) => (s.onchange = () => choices.forEach((o) => o !== s && o.value === s.value && (o.value = ''))));
+    const cards = cut.map(({ blob }, i) => {
+      const card = el('div', '', 'cut');
+      const image = el('img') as HTMLImageElement;
+      image.alt = '';
+      image.src = URL.createObjectURL(blob);
+      image.onload = () => URL.revokeObjectURL(image.src);
+      choices[i].setAttribute('aria-label', `Ảnh ${i + 1} là vật nào`);
+      card.append(image, choices[i]);
+      return card;
+    });
+    const grid = el('div', '', 'cuts');
+    grid.append(...cards);
+    const use = button('Dùng các ảnh này', () => {
+      use.disabled = true;
+      give(cut.flatMap(({ blob }, i): [MissingPicture, Blob][] => (choices[i].value === '' ? [] : [[group[Number(choices[i].value)], blob]])))
+        .catch(() => desk!.say('Không đọc được ảnh này.', 'error')).finally(() => (use.disabled = false));
+    }, 'main');
+    result.replaceChildren(
+      el('p', `Tách được ${cut.length} trên ${group.length} vật. Xem tên có đúng hình không, sai thì chọn lại.`, cut.length < group.length ? 'warn' : 'hint'), grid, use);
+    desk!.say(`Đã tách ${cut.length} vật.`);
+  });
+  box.append(el('p', group.map((m) => m.name).join(', '), 'hint'), result);
   return box;
 }
 

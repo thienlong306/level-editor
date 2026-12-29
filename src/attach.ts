@@ -1,5 +1,5 @@
 import { cutPicture } from './cutout';
-import { fileName, resize, type Slot } from './edit';
+import { fileName, fitPicture, type Slot } from './edit';
 import { pictureSize, toPng, toRoomPicture } from './files';
 import { setValue } from './json';
 import { parseScene, thingsOf, type Sheet, type Thing } from './scene';
@@ -7,6 +7,11 @@ import { parseScene, thingsOf, type Sheet, type Thing } from './scene';
 /** A file on its way into a scene: where it goes, its content, and the text of scene.json that names it. */
 export interface Attached { path: string; blob: Blob; text: string }
 type Size = { width: number; height: number };
+
+/** The game plays MP3 only. A file without a name was checked before. */
+function checkSound(file: Blob): void {
+  if (file instanceof File && file.name && !/\.mp3$/i.test(file.name)) throw new Error('Chỉ dùng được file .mp3. Hãy đổi file âm thanh sang MP3 trước.');
+}
 
 /** Gives a file to an object. {@code still} is the size of its still image, which tells the grid of a sheet. */
 export async function attach(text: string, t: Thing, slot: Slot, file: Blob, still?: Size): Promise<Attached> {
@@ -24,6 +29,7 @@ export async function attach(text: string, t: Thing, slot: Slot, file: Blob, sti
     else if (grid) for (const key of ['columns', 'rows'] as const) if (sheet[key] !== grid[key]) text = setValue(text, [...t.path, slot, key], grid[key]);
     return { path: at(name), blob, text };
   }
+  if (slot === 'sound') checkSound(file);
   const now = t.entry[slot];
   const name = now ?? fileName(t.id, t.kind === 'target', slot);
   // A picture that was painted on the magenta of the art guide is cut out of it.
@@ -32,9 +38,7 @@ export async function attach(text: string, t: Thing, slot: Slot, file: Blob, sti
   if (slot === 'image') {
     // The picture may have another shape than the one before.
     const { width, height } = await pictureSize(blob);
-    const thing = thingsOf(parseScene(text)).find((o) => o.key === t.key)!;
-    const wanted = (thing.entry.width! * height) / width;
-    if (Math.abs(wanted / thing.entry.height! - 1) > 0.01) text = resize(text, thing, thing.entry.width!, wanted);
+    text = fitPicture(text, thingsOf(parseScene(text)).find((o) => o.key === t.key)!, width, height);
   }
   return { path: at(name), blob, text };
 }
@@ -45,6 +49,7 @@ export type SceneSlot = 'background' | 'floor' | 'walls' | 'music' | 'ambience';
 export async function attachToScene(text: string, slot: SceneSlot, file: Blob): Promise<Attached> {
   const s = parseScene(text);
   if (slot === 'music' || slot === 'ambience') {
+    checkSound(file);
     const name = s.audio?.[slot] ?? `${slot}_loop.mp3`;
     if (!s.audio) text = setValue(text, ['audio'], { [slot]: name });
     else if (!s.audio[slot]) text = setValue(text, ['audio', slot], name);

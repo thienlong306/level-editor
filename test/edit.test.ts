@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { check, type Facts } from '../src/checks';
-import { addThing, changeCorners, handlesOf, hitOfKind, idFrom, moveHandle, newScene, resize, setHit } from '../src/edit';
+import { addThing, changeCorners, fitPicture, handlesOf, hitOfKind, idFrom, moveHandle, newScene, resize, setHit } from '../src/edit';
 import { parseScene, thingsOf, type Thing } from '../src/scene';
 
 const scenes = resolve(import.meta.dirname, 'fixtures');
@@ -24,6 +24,17 @@ describe('resize', () => {
     const text = resize(attic, find(attic, 'wool#1'), 100, 100);
     expect(find(text, 'wool#1').entry).toMatchObject({ width: 100, height: 100 });
     expect(find(text, 'wool').entry).toMatchObject({ width: 140, height: 140, hit: { radius: 80 } });
+  });
+});
+
+describe('fitPicture', () => {
+  const lamp = find(attic, 'lamp'); // 140 x 140, its lower edge at 990
+  it('stays inside the old place and stands where it stood', () => {
+    expect(find(fitPicture(attic, lamp, 100, 200), 'lamp').entry).toMatchObject({ x: 800, y: 1060, width: 70, height: 140 });
+    expect(find(fitPicture(attic, lamp, 400, 200), 'lamp').entry).toMatchObject({ x: 800, y: 1025, width: 140, height: 70, hit: { y: 1025 } });
+  });
+  it('changes nothing when the shape is the same', () => {
+    expect(fitPicture(attic, lamp, 512, 512)).toBe(attic);
   });
 });
 
