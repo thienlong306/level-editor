@@ -34,10 +34,6 @@ export interface View {
   showDevice(device: Device | null): void;
   /** A picture of the scene for the level select. */
   thumbnail(width: number, height: number): Promise<Blob>;
-  /** A picture for an agent: the whole scene from the front (2D) or from above (3D), or a 3D scene from one side. */
-  picture(o: PictureOptions): Promise<Blob>;
-  /** The size of a model as it stands in the file (metres). */
-  modelSize?(id: string): { x: number; y: number; z: number } | null;
   /** Makes the picture of an object for the list from its picture or its model. */
   icon(from: Blob): Promise<Blob>;
   /** Moves everything along its path, or puts it back. */
@@ -57,16 +53,6 @@ export interface View {
 
 /** A drag starts when the pointer has moved this far (pixels); less is a click. */
 export const CLICK_SLACK = 4;
-
-/** What a picture for an agent shows. */
-export interface PictureOptions {
-  /** Lines with coordinates and the names of the things. */
-  marks: boolean;
-  /** Only these things get a name; without the list all objects to find do. */
-  ids?: string[];
-  /** 3D: looks from this side instead of from above. */
-  side?: { turn: number; tilt: number; zoom: number };
-}
 
 /** The size of the place for the scene on a device, in the units of the game. */
 export interface Device { width: number; height: number }

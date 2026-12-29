@@ -3,9 +3,8 @@ import sprites from '../game-config/sprite_config.json';
 import { piecesOver } from './checks';
 import { handlesOf, type Handle } from './edit';
 import { clamp, drawOrder, hitOf, sizeOf, type Scene, type Sheet, type Thing } from './scene';
-import { drawGrid, drawMarks, MAP_SIDE } from './map';
 import { pathOf, type PoseAt } from './motion';
-import { CLICK_SLACK, imageFile, objectFile, PATH_COLOR, toBlob, type Device, type PictureOptions, type View, type ViewEvents } from './view';
+import { CLICK_SLACK, imageFile, objectFile, PATH_COLOR, toBlob, type Device, type View, type ViewEvents } from './view';
 
 const PICKED = '#ffb020';
 const HIT = '#25d07d';
@@ -280,31 +279,6 @@ export class View2d implements View {
   alias(id: string, from: string): void {
     const picture = this.pictures.get(from);
     if (picture) this.pictures.set(id, picture);
-  }
-
-  async picture({ marks, ids }: PictureOptions): Promise<Blob> {
-    const { width, height } = this.scene;
-    const k = Math.min(1, MAP_SIDE / Math.max(width, height));
-    const before = { scale: this.stage.scale(), position: this.stage.position() };
-    this.stage.scale({ x: 1, y: 1 });
-    this.stage.position({ x: 0, y: 0 });
-    const world = this.world.toCanvas({ x: 0, y: 0, width, height, pixelRatio: k });
-    this.stage.scale(before.scale);
-    this.stage.position(before.position);
-    const canvas = document.createElement('canvas');
-    Object.assign(canvas, { width: Math.round(width * k), height: Math.round(height * k) });
-    const c = canvas.getContext('2d')!;
-    c.drawImage(world, 0, 0, canvas.width, canvas.height);
-    if (marks) {
-      drawGrid(c, 0, width, height, 0, ['x', 'y']);
-      const shown = this.things.filter((t) => (ids ? ids.includes(t.key) : true));
-      drawMarks(c, shown.map((t) => {
-        const s = sizeOf(t);
-        const box = { left: (t.entry.x - s.width / 2) * k, top: this.toCanvasY(t.entry.y + s.height / 2) * k, width: s.width * k, height: s.height * k };
-        return { x: 0, y: 0, text: t.key, color: t.kind === 'piece' ? '#7fc4ff' : PICKED, box };
-      }));
-    }
-    return toBlob(canvas);
   }
 
   /** The whole picture in a small square with a see-through edge. */

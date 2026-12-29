@@ -4,15 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Level Editor</title>
-  <meta name="description" content="Level editor for hidden object games: 2D and 3D scenes, in the browser. Upload a scene folder, edit it, download it as a ZIP. The guide for AI assistants is guide.md, the JSON schema of the commands is ops.schema.json.">
-  <link rel="alternate" type="text/markdown" href="./guide.md" title="Guide for AI assistants">
+  <meta name="description" content="Level editor for hidden object games: 2D and 3D scenes, in the browser. Upload a scene folder, edit it, download it as a ZIP.">
   <link rel="icon" href="data:,">
 </head>
 <body>
   <noscript>
     <h1>Level Editor</h1>
     <p>An editor for the scenes of hidden object games. It runs in the browser and needs JavaScript.</p>
-    <p>AI assistants: read <a href="./guide.md">guide.md</a> (how to write commands) and <a href="./ops.schema.json">ops.schema.json</a>.</p>
   </noscript>
   <header>
     <label>Màn <select id="scene"></select></label>
@@ -23,7 +21,6 @@
     <button id="redo" disabled title="Ctrl+Y">Làm lại</button>
     <button id="playAll">▶ Chạy thử</button>
     <span class="space"></span>
-    <button id="gemini">✦ Gemini</button>
     <button id="test">Chạy test</button>
     <button id="game">Mở game</button>
     <button id="discard" disabled>Bỏ thay đổi</button>
@@ -72,19 +69,6 @@
       <details open><summary id="problemCount"></summary><div id="problems"></div></details>
     </aside>
   </main>
-  <section id="geminiPanel" hidden aria-label="Làm màn cùng Gemini">
-    <div class="row head"><h1>Làm màn cùng Gemini</h1><button id="geminiClose" aria-label="Đóng">✕</button></div>
-    <h3>1. Bạn muốn gì?</h3>
-    <textarea id="wish" rows="3" placeholder="Ví dụ: thêm 10 đồ làm vườn, vài thứ nấp sau bụi cây"></textarea>
-    <h3>2. Đưa cho Gemini</h3>
-    <p class="hint">Mở gemini.google.com, dán câu lệnh, rồi dán ảnh vào cùng một tin nhắn.</p>
-    <div class="row"><button id="copyPrompt" class="main">Chép câu lệnh</button><button id="copyPicture" class="main">Chép ảnh màn</button><button id="savePicture">Tải ảnh</button></div>
-    <h3>3. Dán câu trả lời</h3>
-    <textarea id="answer" rows="5" placeholder="Dán nguyên câu trả lời của Gemini vào đây" spellcheck="false"></textarea>
-    <div class="row"><button id="useAnswer" class="main">Áp dụng</button></div>
-    <div id="answerResult" role="status"></div>
-    <div id="pictureJobs"></div>
-  </section>
   <dialog id="newThing">
     <form>
       <h1>Thêm vật</h1>

@@ -3,10 +3,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import scene3d from '../game-config/scene3d_config.json';
-import { drawGrid, drawMarks, MAP_SIDE } from './map';
 import { pathOf, type PoseAt } from './motion';
 import type { Scene, Thing } from './scene';
-import { CLICK_SLACK, imageFile, objectFile, PATH_COLOR, toBlob, type PictureOptions, type View, type ViewEvents } from './view';
+import { CLICK_SLACK, imageFile, objectFile, PATH_COLOR, toBlob, type View, type ViewEvents } from './view';
 
 // The numbers of the game, so the first view is the one the player sees.
 const CAMERA = scene3d.camera;
@@ -102,60 +101,6 @@ export class View3d implements View {
       this.events.broken(path);
       return null;
     }));
-  }
-
-  modelSize(id: string): { x: number; y: number; z: number } | null {
-    const model = this.models.get(id);
-    if (!model) return null;
-    const size = new THREE.Box3().setFromObject(model.root).getSize(new THREE.Vector3());
-    return { x: Number(size.x.toFixed(3)), y: Number(size.y.toFixed(3)), z: Number(size.z.toFixed(3)) };
-  }
-
-  async picture({ marks, ids, side }: PictureOptions): Promise<Blob> {
-    const { width, depth, wall_height: high } = this.scene.room!;
-    const s = this.settings;
-    let camera: THREE.Camera;
-    let [w, h] = [MAP_SIDE, Math.round((MAP_SIDE * 2) / 3)];
-    if (side) {
-      const eye = new THREE.PerspectiveCamera(s.field_of_view / 1.6, w / h, 0.02, 200);
-      const [yaw, pitch] = [rad(side.turn), rad(side.tilt)];
-      const target = new THREE.Vector3(0, s.look_height, 0);
-      eye.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(s.distance / side.zoom).add(target);
-      eye.lookAt(target);
-      camera = eye;
-    } else {
-      // Exactly the floor of the room, the back at the top and the right side at the right.
-      const k = MAP_SIDE / Math.max(width, depth);
-      [w, h] = [Math.round(width * k), Math.round(depth * k)];
-      camera = new THREE.OrthographicCamera(-width / 2, width / 2, depth / 2, -depth / 2, 0.01, high + 60);
-      camera.position.set(0, high + 50, 0);
-      camera.up.set(0, 0, -1);
-      camera.lookAt(0, 0, 0);
-    }
-    camera.updateMatrixWorld();
-    const { frame, points, paths, renderer } = this;
-    const shown = [frame, points, paths].map((o) => o.visible);
-    [frame, points, paths].forEach((o) => (o.visible = false));
-    const ratio = renderer.getPixelRatio();
-    renderer.setPixelRatio(1);
-    renderer.setSize(w, h);
-    renderer.render(this.world, camera);
-    const canvas = document.createElement('canvas');
-    Object.assign(canvas, { width: w, height: h });
-    const c = canvas.getContext('2d')!;
-    c.drawImage(renderer.domElement, 0, 0, w, h);
-    renderer.setPixelRatio(ratio);
-    [frame, points, paths].forEach((o, i) => (o.visible = shown[i]));
-    this.fit();
-    if (marks) {
-      if (!side) drawGrid(c, -width / 2, width / 2, -depth / 2, depth / 2, ['x', 'z']);
-      drawMarks(c, this.things.filter((t) => (ids ? ids.includes(t.key) : t.kind !== 'piece')).flatMap((t) => {
-        const at = new THREE.Box3().setFromObject(this.objects.get(t.key)!).getCenter(new THREE.Vector3()).project(camera);
-        if (Math.abs(at.x) > 1 || Math.abs(at.y) > 1 || at.z > 1) return [];
-        return [{ x: ((at.x + 1) / 2) * w, y: ((1 - at.y) / 2) * h, text: t.key, color: t.kind === 'piece' ? '#7fc4ff' : '#ffb020' }];
-      }));
-    }
-    return toBlob(canvas);
   }
 
   /** Takes the picture that the game would take of a model without an icon, see RoomAssets.photograph. */

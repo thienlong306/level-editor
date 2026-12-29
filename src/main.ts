@@ -1,20 +1,18 @@
 import './style.css';
-import { attach, attachToScene } from './attach';
+import { attach } from './attach';
 import { cutPicture } from './cutout';
 import { api, canOpenFolder, clearDemo, fillEmpty, firstBackend, lastFolder, openFolder, type Backend } from './backend';
 import { DEMO } from './demo';
 import { check, MOST_TRIANGLES, type Problem } from './checks';
 import { parts } from './dom';
 import { addThing, fileName, ID, idFrom, moveHandle, newScene } from './edit';
-import { filesOf, pictureSize, THUMBNAIL, toBase64, toPng } from './files';
-import { openGemini, refreshGemini } from './geminiPanel';
+import { filesOf, pictureSize, THUMBNAIL, toPng } from './files';
 import { setValue } from './json';
 import { movePanel, orderPanel, type Desk } from './panel';
-import { runOps, toBox, type Bench, type Done } from './ops';
 import { filesPanel, scenePanels, shapePanel } from './props';
-import { allowedPlace, duplicate, is3d, moveThing, orderOf, parseScene, remove, thingsOf, type NewFiles, type Point, type Scene, type Thing } from './scene';
+import { allowedPlace, duplicate, is3d, moveThing, parseScene, remove, thingsOf, type NewFiles, type Point, type Scene, type Thing } from './scene';
 import { bring, dropScene, fromDrop, fromInput, hasIndex, inspect, pickUp, type Given } from './transfer';
-import { type Device, type PictureOptions, type View } from './view';
+import { type Device, type View } from './view';
 import { View2d } from './view2d';
 import { View3d } from './view3d';
 
@@ -286,7 +284,6 @@ function showProblems(): void {
   const found = findProblems();
   $('problemCount').textContent = found.length > 0 ? `${found.length} điều cần xem` : 'Không thấy lỗi';
   $('problems').replaceChildren(...found.map((p) => problemRow(p)));
-  refreshGemini();
 }
 
 function findProblems(): Problem[] {
@@ -648,9 +645,9 @@ addEventListener('pointercancel', () => (drag = null));
 addEventListener('beforeunload', (e) => dirty() && e.preventDefault());
 addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  const typing = (e.target as HTMLElement).matches?.('input, select, textarea');
+  const typing = (e.target as HTMLElement).matches?.('input, select');
   if (document.querySelector('dialog[open]')) return;
-  if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y') && e.target !== search && !(e.target instanceof HTMLTextAreaElement)) {
+  if ((e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y') && e.target !== search) {
     e.preventDefault();
     if (drag) return;
     if (key === 'y' || e.shiftKey) step(future, past);
@@ -665,117 +662,6 @@ addEventListener('keydown', (e) => {
     void store();
   } else if (e.key === 'Escape') select(null);
 });
-
-// --- The door for an agent (cli/level.ts) ---
-
-/** Everything of the open scene that an agent needs to know, in short words. */
-function describe(all: boolean): object {
-  const solid = is3d(scene);
-  const short = (t: Thing): object => {
-    const { x, y, z, width, height, turn, scale, wall, move } = t.entry;
-    const { layer, front, behind } = orderOf(t);
-    const seen = solid ? null : view?.seen(t);
-    const clips = view?.clips(t.id) ?? [];
-    return {
-      id: t.key, kind: t.kind, name: t.owner.name_key && Object.fromEntries(languages.map((l) => [l.code, word(l.code, t.owner.name_key!)])),
-      ...(solid ? { x, y, z, turn, scale, wall, model_size: view?.modelSize?.(t.id) ?? undefined, clips: clips.length > 0 ? clips : undefined, clip: (t.entry.animation ?? t.owner.animation)?.clip }
-        : { x, y, width: width ?? t.owner.width, height: height ?? t.owner.height, box_2d: toBox(scene, t), layer, in_front_of: front.length > 0 ? front : undefined, behind: behind.length > 0 ? behind : undefined,
-          visible_percent: t.kind !== 'piece' && typeof seen === 'number' ? Math.round(seen * 100) : undefined }),
-      move,
-    };
-  };
-  const pieces = things.filter((t) => t.kind === 'piece');
-  return {
-    scene: id, type: solid ? '3d' : '2d', name: Object.fromEntries(languages.map((l) => [l.code, word(l.code, 'scene_name')])),
-    ...(solid ? { room: scene.room, camera: scene.camera } : { width: scene.width, height: scene.height }),
-    hints: scene.hints_per_scene ?? 3, max_zoom: scene.max_zoom_factor ?? 3, start_zoom: scene.start_zoom ?? 1, start_at: scene.start_at,
-    objects: things.filter((t) => t.kind !== 'piece').map(short),
-    ...(all || pieces.length <= 20 ? { pieces: pieces.map(short) } : { pieces_ids: pieces.map((t) => t.id), pieces_note: 'show --all gives their places' }),
-  };
-}
-
-/** The open scene as the commands change it. */
-const bench = (name: string, file: (path: string) => Blob): Bench => ({
-  id: name, file,
-  get empty() { return id !== name; },
-  text: () => text, texts: () => texts, languages: languages.map((l) => l.code),
-  change: async (next, words) => change(next, words),
-  put: (path, blob, next, object) => put(path, blob, next, object),
-  sizeOf: (path) => view?.size(path),
-  makeIcon: (key) => makeIcon(things.find((t) => t.key === key)!),
-  heightBelow: (t) => view?.heightBelow(t) ?? 0,
-  start: (first, words) => start(name, { text: first, texts: words }, null),
-  made: (key, from, made) => adopt(key, from, made),
-  thumbnail: makeThumbnail,
-});
-
-/** Does the commands of an answer in the open scene, as one step that can be undone. If one fails, the scene is as before. */
-async function runAnswer(ops: unknown): Promise<Done[]> {
-  if (playing) play(false);
-  const before = { text, texts, past: [...past] };
-  try {
-    const done = await runOps(bench(id, () => {
-      throw new Error('"files" cannot be used here; the pictures are chosen in the level editor');
-    }), ops);
-    past = text === before.text && texts === before.texts ? before.past : [...before.past, { text: before.text, texts: before.texts }];
-    showState();
-    return done;
-  } catch (e) {
-    show(before.text, before.texts);
-    past = before.past;
-    showState();
-    throw e;
-  }
-}
-
-$('gemini').onclick = () => {
-  if (!view) return;
-  openGemini({
-    scene: () => id, solid: () => is3d(scene), describe: () => describe(false), run: runAnswer, say,
-    problems: () => findProblems().map((p) => p.text),
-    picture: () => view!.picture({ marks: true }),
-    missing: () => is3d(scene) ? [] : [
-      ...(source(`images/${scene.background.image}`) ? [] : [{ id: null, name: 'Ảnh nền', english: word('en', 'scene_name') ?? '' }]),
-      ...things.filter((t) => t.kind !== 'copy' && !source(`objects/${t.id}/${t.entry.image}`))
-        .map((t) => ({ id: t.id, name: nameOf(t), english: (t.entry.name_key && word('en', t.entry.name_key)) || t.id.replace(/^fg_/, '').replaceAll('_', ' ') })),
-    ],
-    give: async (key, blob) => {
-      if (key === null) {
-        const a = await attachToScene(text, 'background', blob);
-        return put(a.path, a.blob, a.text, null);
-      }
-      const t = things.find((o) => o.key === key)!;
-      const a = await attach(text, t, 'image', blob);
-      await put(a.path, a.blob, a.text, key);
-      if (t.kind === 'target') await makeIcon(things.find((o) => o.key === key)!);
-    },
-  });
-};
-
-const agent = {
-  /** Opens a scene; false means that there is none with this id, so new_scene can make it. */
-  async open(name: string): Promise<boolean> {
-    if (!ids.includes(name)) return false;
-    await open(name);
-    if (id !== name || !view) throw new Error(status.textContent ?? 'cannot open the scene');
-    return true;
-  },
-  async run(name: string, ops: unknown, given: Record<string, { type: string; base64: string }>): Promise<Done[]> {
-    return runOps(bench(name, (path) => {
-      const { type, base64 } = given[path];
-      return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type });
-    }), ops);
-  },
-  describe,
-  problems: () => findProblems().map((p) => p.text),
-  async picture(o: PictureOptions): Promise<string> {
-    return toBase64(await view!.picture(o));
-  },
-  /** Saves; gives null, or why it did not work. */
-  save: async (): Promise<string | null> => ((await store()) ? null : status.textContent),
-};
-export type Agent = typeof agent;
-Object.assign(window, { levelEditor: agent });
 
 /** Shows the scenes of a backend, beginning with the wanted one. */
 async function use(next: Backend, first?: string): Promise<void> {
@@ -792,8 +678,7 @@ async function use(next: Backend, first?: string): Promise<void> {
     return option;
   }));
   const wanted = all.scenes.find((s) => s.available && s.id === first) ?? all.scenes.find((s) => s.available);
-  if (new URLSearchParams(location.search).has('agent')) say('Chờ lệnh');
-  else if (wanted) {
+  if (wanted) {
     picker.value = wanted.id;
     await open(wanted.id);
   } else say('Chưa có màn nào trong scenes.json', 'error');

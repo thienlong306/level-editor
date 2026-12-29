@@ -32,7 +32,7 @@ export async function attach(text: string, t: Thing, slot: Slot, file: Blob, sti
   if (slot === 'sound') checkSound(file);
   const now = t.entry[slot];
   const name = now ?? fileName(t.id, t.kind === 'target', slot);
-  // A picture that was painted on the magenta of the art guide is cut out of it.
+  // A picture that was painted on plain magenta is cut out of it.
   const blob = slot === 'image' ? (await cutPicture(file, false)) ?? (await toPng(file)) : slot === 'icon' ? await toPng(file) : file;
   if (now === undefined) text = setValue(text, [...t.path, slot], name);
   if (slot === 'image') {

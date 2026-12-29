@@ -8,8 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "check": "tsc --noEmit",
-    "test": "vitest run",
-    "level": "node cli/level.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "fflate": "^0.8.4",
@@ -20,7 +19,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
-    "puppeteer-core": "^26.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

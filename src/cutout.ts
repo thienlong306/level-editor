@@ -20,6 +20,7 @@ export function edgeColor({ data, width, height }: Pixels): Color | null {
 }
 
 const far = (data: Uint8ClampedArray, i: number, [r, g, b]: Color): number => Math.hypot(data[i * 4] - r, data[i * 4 + 1] - g, data[i * 4 + 2] - b);
+/** Magenta is painted behind an object only to be taken away. */
 export const isKey = ([r, g, b]: Color): boolean => r > 170 && g < 100 && b > 170;
 
 /**
@@ -60,7 +61,7 @@ export function cutOut({ data, width, height }: Pixels, key: Color): void {
 }
 
 export interface Box { x: number; y: number; width: number; height: number }
-/** What was found in one cell of a picture: the box around it, and which pixels belong to it. */
+/** What was found in a picture: the box around it, and which pixels belong to it. */
 export interface Found { box: Box; mine: (pixel: number) => boolean }
 
 /** Pixels fainter than this (0 to 255) belong to nothing. */
@@ -68,11 +69,8 @@ const FAINT = 20;
 /** A part this small beside the largest one, and apart from it, is a mark in the corner or a speck and not a part of the object. */
 const [SPECK, APART] = [0.03, 0.04];
 
-/**
- * Finds the objects in a picture whose background is see-through already. The picture is thought of as a grid; every connected part
- * belongs to the cell in which its middle lies, so an object may reach a little into the next cell. The list goes row by row.
- */
-export function findObjects({ data, width, height }: Pixels, columns: number, rows: number): (Found | null)[] {
+/** Finds the object in a picture whose background is see-through already, without marks in the corners. Null when nothing is there. */
+export function findObject({ data, width, height }: Pixels): Found | null {
   const part = new Int32Array(width * height);
   const parts: { left: number; top: number; right: number; bottom: number; area: number }[] = [];
   const todo: number[] = [];
@@ -97,38 +95,25 @@ export function findObjects({ data, width, height }: Pixels, columns: number, ro
       }
     }
   }
-  const cells: number[][] = Array.from({ length: columns * rows }, () => []);
+  if (parts.length === 0) return null;
+  const main = parts.reduce((a, b) => (b.area > a.area ? b : a));
+  const apart = APART * Math.min(width, height);
+  const ids = new Set<number>();
+  let [left, top, right, bottom] = [width, height, 0, 0];
   parts.forEach((p, i) => {
-    const column = Math.min(columns - 1, Math.floor((((p.left + p.right) / 2) * columns) / width));
-    const row = Math.min(rows - 1, Math.floor((((p.top + p.bottom) / 2) * rows) / height));
-    cells[row * columns + column].push(i);
+    const gap = Math.max(p.left - main.right, main.left - p.right, p.top - main.bottom, main.top - p.bottom);
+    if (p.area < main.area * SPECK && gap > apart) return;
+    ids.add(i + 1);
+    [left, top, right, bottom] = [Math.min(left, p.left), Math.min(top, p.top), Math.max(right, p.right), Math.max(bottom, p.bottom)];
   });
-  const apart = APART * Math.min(width / columns, height / rows);
-  const smallest = (width * height) / (columns * rows) / 500;
-  return cells.map((own) => {
-    if (own.length === 0) return null;
-    const main = parts[own.reduce((a, b) => (parts[b].area > parts[a].area ? b : a))];
-    if (main.area < smallest) return null;
-    const kept = own.filter((i) => {
-      const p = parts[i];
-      const gap = Math.max(p.left - main.right, main.left - p.right, p.top - main.bottom, main.top - p.bottom);
-      return p.area >= main.area * SPECK || gap <= apart;
-    });
-    const [left, top] = [Math.min(...kept.map((i) => parts[i].left)), Math.min(...kept.map((i) => parts[i].top))];
-    const [right, bottom] = [Math.max(...kept.map((i) => parts[i].right)), Math.max(...kept.map((i) => parts[i].bottom))];
-    const ids = new Set(kept.map((i) => i + 1));
-    return { box: { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }, mine: (i) => ids.has(part[i]) };
-  });
+  return { box: { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }, mine: (i) => ids.has(part[i]) };
 }
 
-/** The grid for a number of objects, as it is asked for and as it is cut. */
-export function gridFor(count: number): { columns: number; rows: number } {
-  const columns = Math.ceil(Math.sqrt(count));
-  return { columns, rows: Math.ceil(count / columns) };
-}
-
-/** Cuts the objects out of a picture with a plain background, row by row. Gives null when there is no plain background. */
-async function cut(file: Blob, any: boolean, columns: number, rows: number): Promise<(Blob | null)[] | null> {
+/**
+ * Cuts an object out of its plain background and trims it. By itself it does so only for magenta; {@code any} takes every plain
+ * color. Gives null when there is no plain background.
+ */
+export async function cutPicture(file: Blob, any: boolean): Promise<Blob | null> {
   const bitmap = await createImageBitmap(await toPng(file));
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const c = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -138,36 +123,16 @@ async function cut(file: Blob, any: boolean, columns: number, rows: number): Pro
   const key = edgeColor(image);
   if (!key || (!any && !isKey(key))) return null;
   cutOut(image, key);
-  return Promise.all(findObjects(image, columns, rows).map(async (found) => {
-    if (!found) return null;
-    const { box, mine } = found;
-    const own = new ImageData(box.width, box.height);
-    for (let y = 0; y < box.height; y++) {
-      for (let x = 0; x < box.width; x++) {
-        const from = (box.y + y) * image.width + box.x + x;
-        if (mine(from)) own.data.set(image.data.subarray(from * 4, from * 4 + 4), (y * box.width + x) * 4);
-      }
-    }
-    const single = new OffscreenCanvas(box.width, box.height);
-    single.getContext('2d')!.putImageData(own, 0, 0);
-    const k = Math.min(1, LARGEST / Math.max(box.width, box.height));
-    const [w, h] = [Math.max(1, Math.round(box.width * k)), Math.max(1, Math.round(box.height * k))];
-    const out = new OffscreenCanvas(w + 2 * MARGIN, h + 2 * MARGIN);
-    const o = out.getContext('2d')!;
-    o.imageSmoothingQuality = 'high';
-    o.drawImage(single, MARGIN, MARGIN, w, h);
-    return out.convertToBlob({ type: 'image/png' });
-  }));
-}
-
-/**
- * Cuts an object out of its plain background and trims it. By itself it does so only for the key color; {@code any} takes every plain
- * color. Gives null when there is no plain background.
- */
-export const cutPicture = async (file: Blob, any: boolean): Promise<Blob | null> => (await cut(file, any, 1, 1))?.[0] ?? null;
-
-/** Cuts a picture with several objects, painted in the grid of gridFor. An empty cell gives null; so does a picture without a plain background. */
-export async function cutSheet(file: Blob, count: number): Promise<(Blob | null)[] | null> {
-  const { columns, rows } = gridFor(count);
-  return (await cut(file, true, columns, rows))?.slice(0, count) ?? null;
+  const found = findObject(image);
+  if (!found) return null;
+  const { box, mine } = found;
+  for (let i = 0; i < image.width * image.height; i++) if (!mine(i)) image.data[i * 4 + 3] = 0;
+  c.putImageData(image, 0, 0);
+  const k = Math.min(1, LARGEST / Math.max(box.width, box.height));
+  const [w, h] = [Math.max(1, Math.round(box.width * k)), Math.max(1, Math.round(box.height * k))];
+  const out = new OffscreenCanvas(w + 2 * MARGIN, h + 2 * MARGIN);
+  const o = out.getContext('2d')!;
+  o.imageSmoothingQuality = 'high';
+  o.drawImage(canvas, box.x, box.y, box.width, box.height, MARGIN, MARGIN, w, h);
+  return out.convertToBlob({ type: 'image/png' });
 }
