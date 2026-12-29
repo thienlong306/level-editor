@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "flat_room",
+  "width": 1024,
+  "height": 1536,
+  "hints_per_scene": 3,
+  "background": { "image": "background.png" },
+  "own_field": [ 1,  2 ],
+  "pieces": [
+    { "id": "fg_box", "image": "fg_box.png", "x": 260, "y": 300, "width": 512, "height": 384, "layer": 30 },
+    { "id": "fg_plant", "image": "fg_plant.png", "x": 940, "y": 420, "width": 256, "height": 384, "layer": 30, "sheet": { "image": "fg_plant_sheet.png", "columns": 3, "rows": 2 } }
+  ],
+  "targets": [
+    { "id": "lamp", "name_key": "obj_lamp", "image": "obj_lamp.png", "icon": "icon_lamp.png", "x": 800, "y": 1060, "width": 140, "height": 140, "layer": 10, "hit": { "type": "circle", "x": 800, "y": 1060, "radius": 80 } },
+    { "id": "cup", "name_key": "obj_cup", "image": "obj_cup.png", "icon": "icon_cup.png", "x": 615, "y": 585, "width": 140, "height": 140, "layer": 10, "hit": { "type": "circle", "x": 615, "y": 585, "radius": 80 }, "copies": [ { "x": 572, "y": 1172, "width": 110, "height": 110 } ] },
+    { "id": "wool", "name_key": "obj_wool", "image": "obj_wool.png", "icon": "icon_wool.png", "x": 160, "y": 676, "width": 140, "height": 140, "layer": 10, "hit": { "type": "circle", "x": 160, "y": 676, "radius": 80 }, "copies": [ { "x": 150, "y": 507, "width": 115, "height": 115, "behind": "fg_box" } ] },
+    { "id": "bird", "name_key": "obj_bird", "image": "obj_bird.png", "icon": "icon_bird.png", "x": 520, "y": 856, "width": 140, "height": 140, "layer": 10, "hit": { "type": "circle", "x": 520, "y": 856, "radius": 80 }, "move": { "points": [ { "x": 570, "y": 856 }, { "x": 474, "y": 856 } ], "speed": 25, "mode": "loop", "pause_seconds": 1.5, "flip": true } }
+  ]
+}

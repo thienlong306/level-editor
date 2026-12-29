@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.trash/
+.scratch/
+.idea/
+.vscode/
+local.json

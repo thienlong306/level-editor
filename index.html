@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Level Editor</title>
+  <meta name="description" content="Level editor for hidden object games: 2D and 3D scenes, in the browser. The guide for AI assistants is guide.md, the JSON schema of the commands is ops.schema.json.">
+  <link rel="alternate" type="text/markdown" href="./guide.md" title="Guide for AI assistants">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <noscript>
+    <h1>Level Editor</h1>
+    <p>An editor for the scenes of hidden object games. It runs in the browser and needs JavaScript.</p>
+    <p>AI assistants: read <a href="./guide.md">guide.md</a> (how to write commands) and <a href="./ops.schema.json">ops.schema.json</a>.</p>
+  </noscript>
+  <header>
+    <label>Màn <select id="scene"></select></label>
+    <button id="folder" hidden>📂 Mở thư mục game</button>
+    <button id="otherFolder" hidden>Thư mục khác</button>
+    <button id="addScene">+ Màn mới</button>
+    <button id="undo" disabled title="Ctrl+Z">Hoàn tác</button>
+    <button id="redo" disabled title="Ctrl+Y">Làm lại</button>
+    <button id="playAll">▶ Chạy thử</button>
+    <span class="space"></span>
+    <button id="gemini">✦ Gemini</button>
+    <button id="test">Chạy test</button>
+    <button id="game">Mở game</button>
+    <button id="discard" disabled>Bỏ thay đổi</button>
+    <button id="save" class="main" disabled title="Ctrl+S">Lưu</button>
+  </header>
+  <main>
+    <nav>
+      <input id="search" type="search" placeholder="Tìm vật…" aria-label="Tìm vật">
+      <button id="addThing">+ Thêm vật</button>
+      <div id="list"></div>
+    </nav>
+    <div id="work">
+      <div id="tools">
+        <button id="home">Góc nhìn đầu</button>
+        <label class="only2d"><input type="checkbox" data-option="hits" checked> Vùng chạm, đường đi</label>
+        <label class="only3d"><input type="checkbox" data-option="paths"> Mọi đường đi</label>
+        <label class="only3d"><input type="checkbox" data-option="surface"> Bám bề mặt</label>
+        <label class="only3d"><input type="checkbox" data-option="limits"> Camera như game</label>
+        <label>Khung <select id="device"><option value="">Không</option><option value="phone">Điện thoại dọc</option><option value="desktop">Desktop</option></select></label>
+      </div>
+      <div id="middle"><div id="stage"></div></div>
+    </div>
+    <aside>
+      <div id="nothing">
+        <p>Bấm vào một vật để chọn, rồi kéo để di chuyển.</p>
+        <p class="only2d">Kéo chỗ khác để dời khung nhìn, lăn chuột để phóng to.</p>
+        <p class="only3d">Kéo chỗ khác để xoay, chuột phải để dời, lăn chuột để phóng to.</p>
+        <div id="settings"></div>
+      </div>
+      <div id="details" hidden>
+        <h1 id="name"></h1>
+        <p id="kind"></p>
+        <label>x <input id="x" type="number"></label>
+        <label>y <input id="y" type="number"></label>
+        <label class="only3d">z <input id="z" type="number"></label>
+        <button id="drop" class="only3d">Thả xuống mặt bên dưới</button>
+        <p class="only3d hint">Giữ Shift khi kéo để nâng lên, hạ xuống.</p>
+        <div class="row">
+          <button id="twice" title="Ctrl+D">Nhân đôi</button>
+          <button id="erase" title="Delete">Xoá</button>
+        </div>
+        <div id="panel"></div>
+      </div>
+      <p id="triangles"></p>
+      <details open><summary id="problemCount"></summary><div id="problems"></div></details>
+    </aside>
+  </main>
+  <section id="geminiPanel" hidden aria-label="Làm màn cùng Gemini">
+    <div class="row head"><h1>Làm màn cùng Gemini</h1><button id="geminiClose" aria-label="Đóng">✕</button></div>
+    <h3>1. Bạn muốn gì?</h3>
+    <textarea id="wish" rows="3" placeholder="Ví dụ: thêm 10 đồ làm vườn, vài thứ nấp sau bụi cây"></textarea>
+    <h3>2. Đưa cho Gemini</h3>
+    <p class="hint">Mở gemini.google.com, dán câu lệnh, rồi dán ảnh vào cùng một tin nhắn.</p>
+    <div class="row"><button id="copyPrompt" class="main">Chép câu lệnh</button><button id="copyPicture" class="main">Chép ảnh màn</button><button id="savePicture">Tải ảnh</button></div>
+    <h3>3. Dán câu trả lời</h3>
+    <textarea id="answer" rows="5" placeholder="Dán nguyên câu trả lời của Gemini vào đây" spellcheck="false"></textarea>
+    <div class="row"><button id="useAnswer" class="main">Áp dụng</button></div>
+    <div id="answerResult" role="status"></div>
+    <div id="pictureJobs"></div>
+  </section>
+  <dialog id="newThing">
+    <form>
+      <h1>Thêm vật</h1>
+      <label class="field"><span>Loại</span><select name="kind"><option value="target">Vật cần tìm</option><option value="piece">Trang trí</option></select></label>
+      <label class="field"><span>Tên tiếng Việt</span><input name="name-vi"></label>
+      <label class="field"><span>Tên tiếng Anh</span><input name="name-en"></label>
+      <label class="field"><span>Id (không đổi được sau này)</span><input name="id" required></label>
+      <label class="field"><span class="only2d">Ảnh (có thể thêm sau)</span><span class="only3d">Model .glb (có thể thêm sau)</span><input name="file" type="file"></label>
+      <p class="warn" role="alert"></p>
+      <div class="row"><button class="main">Thêm</button><button type="button" data-close>Huỷ</button></div>
+    </form>
+  </dialog>
+  <dialog id="newScene">
+    <form>
+      <h1>Màn mới</h1>
+      <label class="field"><span>Loại</span><select name="kind"><option value="2d">2D (ảnh nền)</option><option value="3d">3D (phòng)</option></select></label>
+      <label class="field"><span>Tên tiếng Việt</span><input name="name-vi"></label>
+      <label class="field"><span>Tên tiếng Anh</span><input name="name-en"></label>
+      <label class="field"><span>Id (không đổi được sau này)</span><input name="id" required></label>
+      <p class="hint">Màn đứng cuối danh sách và mở khoá khi chơi xong màn trước nó.</p>
+      <p class="warn" role="alert"></p>
+      <div class="row"><button class="main">Tạo</button><button type="button" data-close>Huỷ</button></div>
+    </form>
+  </dialog>
+  <dialog id="testResult">
+    <h1>Kết quả test</h1>
+    <div id="results"></div>
+    <div class="row"><button type="button" data-close>Đóng</button></div>
+  </dialog>
+  <footer><span id="status" role="status"></span><span class="demo-note">Màn mẫu: thử thoải mái. Bấm “Mở thư mục game” để sửa màn thật; file ở lại trên máy bạn.</span></footer>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

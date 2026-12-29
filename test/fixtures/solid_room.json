@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "solid_room",
+  "type": "3d",
+  "max_zoom_factor": 12.0,
+  "room": {"width": 5.1, "depth": 3.5625, "wall_height": 0.5},
+  "background": {"floor": "floor.jpg", "walls": "walls.jpg"},
+  "pieces": [
+    {"id": "fg_ground", "model": "fg_ground.glb", "x": 0.0, "y": 0.0, "z": 0.0, "turn": 0.0},
+    {"id": "fg_water", "model": "fg_water.glb", "x": 0.0, "y": 0.015, "z": 0.0, "turn": 0.0, "water": {"shore": "water_shore_mask.png", "wave_size": 0.075}}
+  ],
+  "targets": [
+    {"id": "frog", "name_key": "obj_frog", "model": "obj_frog.glb", "icon": "icon_frog.png", "x": 0.727, "y": 0.021, "z": 0.832, "turn": 20},
+    {"id": "dog", "name_key": "obj_dog", "model": "obj_dog.glb", "icon": "icon_dog.png", "x": 0.022, "y": 0.101, "z": -0.251, "turn": 180, "move": {"points": [{"x": 0.022, "y": 0.101, "z": -0.731}], "speed": 0.2, "mode": "ping_pong", "pause_seconds": 1.5, "flip": true, "clip": "run"}, "animation": {"clip": "idle"}}
+  ]
+}

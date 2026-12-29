@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "speed": 40,
+  "min_speed": 5,
+  "max_speed": 120,
+  "mode": "ping_pong",
+  "pause_seconds": 1,
+  "max_pause_seconds": 60,
+  "start_seconds": 0,
+  "max_start_seconds": 3600,
+  "flip": false,
+  "scene_3d": {
+    "speed": 0.3,
+    "min_speed": 0.02,
+    "max_speed": 2,
+    "turn_seconds": 0.4
+  }
+}
