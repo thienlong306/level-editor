@@ -127,6 +127,48 @@ export const idFrom = (name: string): string =>
 
 export const ID = /^[A-Za-z0-9_-]+$/;
 
+/** The id from the name of a file: "Gấu bông.png" becomes "gau_bong". */
+export const idFromFile = (name: string): string => idFrom(name.replace(/\.[^.]*$/, ''));
+
+/**
+ * An id that is not taken yet: the wanted one, or it with a number after it. Without a wanted id the fallback gets a number,
+ * so the first new object is "vat_1".
+ */
+export function freeId(wanted: string, taken: ReadonlySet<string>, fallback: string): string {
+  if (wanted && !taken.has(wanted)) return wanted;
+  const base = wanted || fallback;
+  for (let n = wanted ? 2 : 1; ; n++) if (!taken.has(`${base}_${n}`)) return `${base}_${n}`;
+}
+
+/** How many places are tried for a thing; the one farthest from the others wins. */
+const TRIES = 40;
+
+/**
+ * Moves a thing to a place chosen by chance, where it is whole inside the scene (2D) or stands on the floor of the room (3D).
+ * Of a few places it takes the one that is farthest from the things of its kind, so that new things do not lie on each other.
+ */
+export function randomPlace(text: string, key: string, random: () => number = Math.random): string {
+  const scene = parseScene(text);
+  const things = thingsOf(scene);
+  const t = things.find((o) => o.key === key)!;
+  const solid = is3d(scene);
+  const low = allowedPlace(scene, t, { x: -Infinity, y: -Infinity, z: -Infinity });
+  const high = allowedPlace(scene, t, { x: Infinity, y: Infinity, z: Infinity });
+  const others = things.filter((o) => o.key !== key && (o.kind === 'piece') === (t.kind === 'piece'));
+  // A model stands around its middle, so one at the very edge of the room would go into the wall.
+  const inner = solid ? 0.8 : 1;
+  const between = (a: number, b: number): number => (a + (b - a) * random()) * inner;
+  let best: Point | null = null;
+  let room = -1;
+  for (let i = 0; i < TRIES; i++) {
+    const p: Point = solid ? { x: between(low.x, high.x), y: 0, z: between(low.z!, high.z!) } : { x: between(low.x, high.x), y: between(low.y, high.y) };
+    const near = Math.min(Infinity, ...others.map((o) => Math.hypot(o.entry.x - p.x, solid ? o.entry.z! - p.z! : o.entry.y - p.y)));
+    if (near > room) [best, room] = [p, near];
+    if (others.length === 0) break;
+  }
+  return moveThing(text, t, allowedPlace(scene, t, best!));
+}
+
 /** Puts a new object or piece into the middle of the scene. {@code shape} is the width of its picture divided by the height. */
 export function addThing(text: string, id: string, target: boolean, shape: number): string {
   const scene = parseScene(text);

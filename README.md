@@ -36,7 +36,7 @@ Mở http://127.0.0.1:5178. Để tool biết game nằm ở đâu, tạo file `
 **Làm màn mới**
 1. **+ Màn mới**: chọn 2D hoặc 3D, đặt tên. Id không đổi được sau khi phát hành, vì game lưu tiến trình theo id.
 2. Ở bảng bên phải (khi chưa chọn vật nào): chọn ảnh nền (2D, nên là 2048 × 2048) hoặc ảnh sàn và tường (3D), số gợi ý, góc nhìn lúc mở màn. Nhạc nằm ở nút **🎵 Nhạc và cài đặt màn** (chỉ nhận `.mp3`).
-3. **+ Thêm vật**: ít nhất hai vật cần tìm. Icon được làm tự động từ ảnh hoặc model.
+3. **+ Thêm vật**: ít nhất hai vật cần tìm. Icon được làm tự động từ ảnh hoặc model. Chọn nhiều file một lần thì mỗi file thành một vật, id lấy từ tên file. Tên và id không bắt buộc: id trống thì tool tự đặt (`vat_1`, `vat_2`…), tên đặt sau trong phần **Tên và file** (danh sách điều cần xem nhắc vật chưa có tên). Vật mới được đặt ở chỗ ngẫu nhiên trong màn, tránh các vật khác; kéo lại tuỳ ý, **Ctrl+Z** bỏ cả nhóm vừa thêm.
 4. **Chụp ảnh thu nhỏ từ màn này**, rồi **Lưu**. Màn đứng cuối `scenes.json` và mở khoá khi chơi xong màn trước nó.
 5. **Chạy test**, rồi **Mở game** (hai nút này chỉ có khi chạy trên máy).
 

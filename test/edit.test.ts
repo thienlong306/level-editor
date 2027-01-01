@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { check, type Facts } from '../src/checks';
-import { addThing, changeCorners, fitPicture, handlesOf, hitOfKind, idFrom, moveHandle, newScene, resize, setHit } from '../src/edit';
+import { addThing, changeCorners, fitPicture, freeId, handlesOf, hitOfKind, idFrom, idFromFile, moveHandle, newScene, randomPlace, resize, setHit } from '../src/edit';
 import { parseScene, thingsOf, type Thing } from '../src/scene';
 
 const scenes = resolve(import.meta.dirname, 'fixtures');
@@ -97,5 +97,50 @@ describe('check', () => {
     expect(all).toContain('apple: Chưa có ảnh, game sẽ vẽ hình tạm');
     expect(all).toContain('cup#1: Nằm đè lên cup');
     expect(all).toContain('lamp: Bị trang trí che 80%, phải thấy ít nhất một nửa');
+  });
+});
+
+describe('freeId', () => {
+  it('keeps a free id, numbers a taken one, and numbers the fallback', () => {
+    const taken = new Set(['lamp', 'lamp_2', 'vat_1']);
+    expect(freeId('cup', taken, 'vat')).toBe('cup');
+    expect(freeId('lamp', taken, 'vat')).toBe('lamp_3');
+    expect(freeId('', taken, 'vat')).toBe('vat_2');
+  });
+  it('takes the id from the name of a file', () => {
+    expect(idFromFile('Gấu bông.PNG')).toBe('gau_bong');
+    expect(idFromFile('图.png')).toBe('');
+  });
+});
+
+describe('randomPlace', () => {
+  it('puts a new object whole inside a 2D scene, with its touch area', () => {
+    for (const r of [0, 0.999]) {
+      const text = randomPlace(addThing(attic, 'cup', true, 1), 'cup', () => r);
+      const cup = find(text, 'cup');
+      const s = parseScene(text);
+      expect(cup.entry.x - cup.entry.width! / 2).toBeGreaterThanOrEqual(0);
+      expect(cup.entry.x + cup.entry.width! / 2).toBeLessThanOrEqual(s.width);
+      expect(cup.entry.y - cup.entry.height! / 2).toBeGreaterThanOrEqual(0);
+      expect(cup.entry.y + cup.entry.height! / 2).toBeLessThanOrEqual(s.height);
+      expect(cup.entry.hit).toMatchObject({ x: cup.entry.x, y: cup.entry.y });
+    }
+  });
+  it('keeps away from the other objects', () => {
+    let n = 0;
+    const steps = [0.5, 0.5, 0, 0]; // the middle first, then a corner
+    const text = randomPlace(addThing(attic, 'cup', true, 1), 'cup', () => steps[n++ % steps.length]);
+    const cup = find(text, 'cup');
+    const near = Math.min(...thingsOf(parseScene(text)).filter((t) => t.kind !== 'piece' && t.key !== 'cup').map((t) => Math.hypot(t.entry.x - cup.entry.x, t.entry.y - cup.entry.y)));
+    expect(near).toBeGreaterThan(100);
+  });
+  it('stands a new object on the floor of a 3D room', () => {
+    const room = read('solid_room');
+    const text = randomPlace(addThing(room, 'cup', true, 1), 'cup', () => 0.999);
+    const { x, y, z } = find(text, 'cup').entry;
+    const r = parseScene(room).room!;
+    expect(y).toBe(0);
+    expect(Math.abs(x)).toBeLessThan(r.width / 2);
+    expect(Math.abs(z!)).toBeLessThan(r.depth / 2);
   });
 });

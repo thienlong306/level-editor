@@ -80,3 +80,4 @@ footer { display: flex; justify-content: space-between; gap: 16px; padding: 5px 
 #dropZone.over { border-color: var(--accent); background: #4a351040; }
 body.dragging::after { content: 'Thả vào đây để tải màn lên'; position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; font-size: 22px; background: #000000b0; border: 4px dashed var(--accent); pointer-events: none; }
 
+dialog form > label:not(.field) { display: block; margin-top: 10px; }

@@ -73,10 +73,12 @@
     <form>
       <h1>Thêm vật</h1>
       <label class="field"><span>Loại</span><select name="kind"><option value="target">Vật cần tìm</option><option value="piece">Trang trí</option></select></label>
-      <label class="field"><span>Tên tiếng Việt</span><input name="name-vi"></label>
-      <label class="field"><span>Tên tiếng Anh</span><input name="name-en"></label>
-      <label class="field"><span>Id (không đổi được sau này)</span><input name="id" required></label>
-      <label class="field"><span class="only2d">Ảnh (có thể thêm sau)</span><span class="only3d">Model .glb (có thể thêm sau)</span><input name="file" type="file"></label>
+      <label class="field"><span class="only2d">Ảnh (chọn nhiều được, có thể thêm sau)</span><span class="only3d">Model .glb (chọn nhiều được, có thể thêm sau)</span><input name="file" type="file" multiple></label>
+      <label class="field"><span>Tên tiếng Việt (không bắt buộc)</span><input name="name-vi"></label>
+      <label class="field"><span>Tên tiếng Anh (không bắt buộc)</span><input name="name-en"></label>
+      <label class="field"><span>Id (để trống thì tự đặt, không đổi được sau này)</span><input name="id" placeholder="tự đặt"></label>
+      <label><input name="random" type="checkbox" checked> Đặt ở chỗ ngẫu nhiên trong màn (kéo lại sau được)</label>
+      <p class="hint" data-many hidden>Chọn nhiều file: mỗi file thành một vật, id lấy từ tên file. Tên đặt sau trong phần Tên và file.</p>
       <p class="warn" role="alert"></p>
       <div class="row"><button class="main">Thêm</button><button type="button" data-close>Huỷ</button></div>
     </form>

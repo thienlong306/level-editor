@@ -5,7 +5,7 @@ import { api, canOpenFolder, clearDemo, fillEmpty, firstBackend, lastFolder, ope
 import { DEMO } from './demo';
 import { check, MOST_TRIANGLES, type Problem } from './checks';
 import { parts } from './dom';
-import { addThing, fileName, ID, idFrom, moveHandle, newScene } from './edit';
+import { addThing, fileName, freeId, ID, idFrom, idFromFile, moveHandle, newScene, randomPlace } from './edit';
 import { filesOf, pictureSize, THUMBNAIL, toPng } from './files';
 import { setValue } from './json';
 import { movePanel, orderPanel, type Desk } from './panel';
@@ -535,36 +535,80 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('dialog [data-close
 
 $('addThing').onclick = () => {
   const form = openForm('newThing');
-  field(form, 'file').accept = is3d(scene) ? '.glb' : 'image/png,image/jpeg,image/webp';
+  const box = field(form, 'file');
+  box.accept = is3d(scene) ? '.glb' : 'image/png,image/jpeg,image/webp';
+  // With several files each one becomes an object of its own, so one name or id cannot be given for all of them.
+  box.onchange = () => {
+    const many = (box.files?.length ?? 0) > 1;
+    for (const name of ['name-vi', 'name-en', 'id']) field(form, name).disabled = many;
+    form.querySelector<HTMLElement>('[data-many]')!.hidden = !many;
+  };
+  box.onchange(new Event('change'));
 };
 $<HTMLDialogElement>('newThing').querySelector('form')!.onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
-  const name = field(form, 'id').value.trim();
+  const chosen = [...(field(form, 'file').files ?? [])];
+  const many = chosen.length > 1;
+  // An id that was only filled in from the name is made free of the others like one that the tool gives.
+  const typed = many || !field(form, 'id').dataset.own ? '' : field(form, 'id').value.trim();
   const target = field(form, 'kind').value === 'target';
-  if (!ID.test(name)) return fail(form, 'Id chỉ được có chữ không dấu, số, _ và -');
-  if (things.some((t) => t.id === name)) return fail(form, `Đã có vật tên ${name}`);
-  const words = namesOf(form);
-  if (target && Object.values(words).some((w) => !w)) return fail(form, 'Vật cần tìm phải có tên');
+  if (typed && !ID.test(typed)) return fail(form, 'Id chỉ được có chữ không dấu, số, _ và -');
+  if (typed && things.some((t) => t.id === typed)) return fail(form, `Đã có vật tên ${typed}`);
+  const words = many ? {} : namesOf(form);
+  const spread = field(form, 'random').checked;
+  const solid = is3d(scene);
+  const taken = new Set(things.map((t) => t.id));
+  const at = view?.startNow().start_at;
+  let next = text;
+  let all = texts;
+  const made: { id: string; path: string; blob: Blob }[] = [];
+  const names: string[] = [];
+  let reading = '';
   try {
-    const chosen = field(form, 'file').files?.[0];
-    const solid = is3d(scene);
-    const blob = chosen && (solid ? chosen : await toPng(chosen));
-    const size = blob && !solid ? await pictureSize(blob) : { width: 1, height: 1 };
-    let next = addThing(text, name, target, size.width / size.height);
-    const made = thingsOf(parseScene(next)).find((t) => t.id === name)!;
-    const at = view?.startNow().start_at;
-    if (at) next = movedTo(next, made, solid ? { ...at, y: 0 } : at);
-    const all = target ? Object.fromEntries(Object.entries(texts).map(([code, t]) => [code, setValue(t, [`obj_${name}`], words[code])])) : texts;
-    $<HTMLDialogElement>('newThing').close();
-    if (blob) await put(`objects/${name}/${solid ? made.entry.model : made.entry.image}`, blob, next, name, all);
-    else change(next, all);
-    select(name);
-    if (target && blob) await makeIcon(current()!);
+    for (const file of many ? chosen : [chosen[0] as File | undefined]) {
+      reading = file?.name ?? '';
+      const name = freeId(typed || idFrom(words.en || words.vi || Object.values(words).find(Boolean) || '') || (file ? idFromFile(file.name) : ''), taken, target ? 'vat' : 'trang_tri');
+      taken.add(name);
+      names.push(name);
+      const blob = file && (solid ? file : await toPng(file));
+      const size = blob && !solid ? await pictureSize(blob) : { width: 1, height: 1 };
+      next = addThing(next, name, target, size.width / size.height);
+      if (spread) next = randomPlace(next, name);
+      else if (at) next = movedTo(next, thingsOf(parseScene(next)).find((t) => t.id === name)!, solid ? { ...at, y: 0 } : at);
+      // A target without a name is kept; the list of problems asks for it until it has one.
+      if (target) all = Object.fromEntries(Object.entries(all).map(([code, t]) => [code, words[code] ? setValue(t, [`obj_${name}`], words[code]) : t]));
+      const t = thingsOf(parseScene(next)).find((o) => o.id === name)!;
+      if (blob) made.push({ id: name, path: `objects/${name}/${solid ? t.entry.model : t.entry.image}`, blob });
+      const icon = blob && target ? await view?.icon(blob).catch(() => undefined) : undefined; // without one the list of problems says so
+      if (icon) {
+        const iconName = fileName(name, true, 'icon');
+        made.push({ id: name, path: `objects/${name}/${iconName}`, blob: icon });
+        next = setValue(next, [...t.path, 'icon'], iconName);
+      }
+    }
   } catch {
-    fail(form, 'Không đọc được file này.');
+    return fail(form, reading ? `Không đọc được file ${reading}.` : 'Không đọc được file này.');
   }
+  $<HTMLDialogElement>('newThing').close();
+  await putAll(made, next, all);
+  select(names[0]);
+  if (many) say(`Đã thêm ${names.length} vật: ${names.join(', ')}. Kéo để chỉnh chỗ, đặt tên trong phần Tên và file. Ctrl+Z để bỏ cả nhóm.`);
 };
+
+/** Takes the files of new objects into the scene with its new text, in one step that can be undone. */
+async function putAll(list: { id: string; path: string; blob: Blob }[], next: string, words: Texts): Promise<void> {
+  for (const { path, blob } of list) {
+    const old = uploads.get(path);
+    if (old) URL.revokeObjectURL(old.url);
+    uploads.set(path, { blob, url: URL.createObjectURL(blob) });
+    unreadable.delete(path);
+  }
+  change(next, words);
+  await Promise.all([...new Set(list.map((f) => f.id))].map((object) => view?.reload(object)));
+  showState();
+  showPlace();
+}
 
 $('addScene').onclick = () => {
   if (!mayLeave()) return;
